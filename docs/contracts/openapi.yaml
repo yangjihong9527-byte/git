@@ -1,0 +1,1020 @@
+openapi: 3.0.3
+info:
+  title: 云驰租车服务平台 API
+  version: 1.0.0-draft
+  description: >-
+    按 SRS V2.1 第 9 章整理。路径、方法和少量示例字段有明确依据；
+    标有 pending-schema 的操作缺少请求或响应字段定义，不得据此直接实现。
+tags:
+  - name: user
+    description: 用户端
+  - name: store
+    description: 门店端
+  - name: admin
+    description: 管理后台
+  - name: common
+    description: 公共接口
+security:
+  - bearerAuth: []
+paths:
+  /api/user/auth/login:
+    post:
+      tags: [user]
+      summary: 微信 code 登录
+      operationId: userLogin
+      description: 请求/响应字段未在 SRS 中定义。
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/auth/phone:
+    post:
+      tags: [user]
+      summary: 绑定手机号
+      operationId: bindPhone
+      description: 写操作需带 X-Request-Id；请求/响应字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/realname:
+    post:
+      tags: [user]
+      summary: 提交实名
+      operationId: submitRealname
+      description: 写操作需带 X-Request-Id；证件字段与响应字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/realname/status:
+    get:
+      tags: [user]
+      summary: 实名状态
+      operationId: getRealnameStatus
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/license:
+    post:
+      tags: [user]
+      summary: 提交驾照
+      operationId: submitLicense
+      description: 写操作需带 X-Request-Id；证件字段与响应字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/license/status:
+    get:
+      tags: [user]
+      summary: 驾照状态
+      operationId: getLicenseStatus
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/stores:
+    get:
+      tags: [user]
+      summary: 门店列表
+      operationId: listStores
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/models:
+    get:
+      tags: [user]
+      summary: 按档期查询车型列表
+      operationId: listModelsByAvailability
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/models/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [user]
+      summary: 车型详情
+      operationId: getModel
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/quotes:
+    post:
+      tags: [user]
+      summary: 生成报价
+      operationId: createQuote
+      description: 写操作需带 X-Request-Id。仅固化 SRS 9.3 明确展示的字段；押金组成待补。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      x-contract-status: partial-schema
+      responses:
+        '200':
+          description: 报价成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteResult' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders:
+    get:
+      tags: [user]
+      summary: 订单分页
+      operationId: listUserOrders
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [user]
+      summary: 下单
+      operationId: createOrder
+      description: 写操作需带 X-Request-Id；租金/保险支付额与押金额按 SRS 示例分别返回。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+      x-contract-status: partial-schema
+      responses:
+        '200':
+          description: 下单成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateOrderResult' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [user]
+      summary: 订单详情
+      operationId: getUserOrder
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/cancel/preview:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 取消试算
+      operationId: previewCancellation
+      description: SRS 示例给出试算响应字段；该端点是否要求 X-Request-Id 待补充确认。
+      x-contract-status: partial-schema
+      responses:
+        '200':
+          description: 试算成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancelPreviewResult' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 取消订单
+      operationId: cancelOrder
+      description: 写操作需带 X-Request-Id；取消原因等请求字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/pay:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 发起支付
+      operationId: payOrder
+      description: 写操作需带 X-Request-Id；请求/响应字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/pay/status:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [user]
+      summary: 支付结果
+      operationId: getOrderPayStatus
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/deposits:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [user]
+      summary: 押金进度
+      operationId: getOrderDeposits
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/inspection:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [user]
+      summary: 验车单
+      operationId: getInspection
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/inspection/sign:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 验车签字
+      operationId: signInspection
+      description: 写操作需带 X-Request-Id；签字字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/settlement:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [user]
+      summary: 结算单
+      operationId: getSettlement
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/settlement/confirm:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 确认结算
+      operationId: confirmSettlement
+      description: 写操作需带 X-Request-Id；请求体字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/dispute:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 发起争议
+      operationId: createDispute
+      description: 写操作需带 X-Request-Id；争议类型/凭证字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/orders/{id}/supplement/pay:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [user]
+      summary: 补缴
+      operationId: paySupplement
+      description: 写操作需带 X-Request-Id；请求/响应字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/notifications:
+    get:
+      tags: [user]
+      summary: 站内信
+      operationId: listNotifications
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/auth/login:
+    post:
+      tags: [store]
+      summary: 门店员工登录
+      operationId: storeLogin
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/incoming:
+    get:
+      tags: [store]
+      summary: 来单
+      operationId: listIncomingOrders
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders:
+    get:
+      tags: [store]
+      summary: 本店订单
+      operationId: listStoreOrders
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [store]
+      summary: 门店订单详情
+      operationId: getStoreOrder
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [store]
+      summary: 接单绑车
+      operationId: acceptStoreOrder
+      description: 写操作需带 X-Request-Id；SRS 示例明确请求字段 carId。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptOrderRequest' }
+      x-contract-status: partial-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        '409':
+          description: 车辆档期冲突（40904）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResult' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [store]
+      summary: 拒单
+      operationId: rejectStoreOrder
+      description: 写操作需带 X-Request-Id；拒单原因字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/car:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [store]
+      summary: 换车
+      operationId: changeOrderCar
+      description: 写操作需带 X-Request-Id；请求字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/pickup:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [store]
+      summary: 交车验车
+      operationId: pickupOrder
+      description: 写操作需带 X-Request-Id；验车字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/return:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [store]
+      summary: 还车验车
+      operationId: returnOrder
+      description: 写操作需带 X-Request-Id；验车字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/settlement:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [store]
+      summary: 提交结算
+      operationId: submitSettlement
+      description: 写操作需带 X-Request-Id；结算字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/orders/{id}/supplement/collect:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [store]
+      summary: 登记线下补缴
+      operationId: collectSupplement
+      description: 写操作需带 X-Request-Id；登记字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/board:
+    get:
+      tags: [store]
+      summary: 派车看板
+      operationId: getStoreBoard
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/status:
+    put:
+      tags: [store]
+      summary: 更新营业状态
+      operationId: updateStoreStatus
+      description: 写操作需带 X-Request-Id；状态字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/cars:
+    get:
+      tags: [store]
+      summary: 本店车辆
+      operationId: listStoreCars
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/auth/login:
+    post:
+      tags: [admin]
+      summary: 后台员工登录
+      operationId: adminLogin
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/models:
+    get:
+      tags: [admin]
+      summary: 查询车型
+      operationId: listAdminModels
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [admin]
+      summary: 创建车型
+      operationId: createAdminModel
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新车型
+      operationId: updateAdminModel
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/cars:
+    get:
+      tags: [admin]
+      summary: 查询车辆
+      operationId: listAdminCars
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [admin]
+      summary: 创建车辆
+      operationId: createAdminCar
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新车辆
+      operationId: updateAdminCar
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/stores:
+    get:
+      tags: [admin]
+      summary: 查询门店
+      operationId: listAdminStores
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [admin]
+      summary: 创建门店
+      operationId: createAdminStore
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新门店
+      operationId: updateAdminStore
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/prices:
+    get:
+      tags: [admin]
+      summary: 查询价格
+      operationId: listAdminPrices
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新价格
+      operationId: updateAdminPrices
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/orders:
+    get:
+      tags: [admin]
+      summary: 查询订单
+      operationId: listAdminOrders
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/orders/{id}/force-cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 强制取消订单
+      operationId: forceCancelOrder
+      description: 写操作需带 X-Request-Id；原因及审批字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/realname/pending:
+    get:
+      tags: [admin]
+      summary: 待审核实名列表
+      operationId: listPendingRealname
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/realname/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 审核实名
+      operationId: reviewRealname
+      description: 写操作需带 X-Request-Id；审核字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/deposits:
+    get:
+      tags: [admin]
+      summary: 押金台账
+      operationId: listDeposits
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/deposit-deductions:
+    post:
+      tags: [admin]
+      summary: 申请押金扣款
+      operationId: createDepositDeduction
+      description: 写操作需带 X-Request-Id；申请字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/deposit-deductions/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 审批押金扣款
+      operationId: approveDepositDeduction
+      description: 写操作需带 X-Request-Id；审批字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/deposit-deductions/{id}/execute:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 执行押金扣款
+      operationId: executeDepositDeduction
+      description: 写操作需带 X-Request-Id；执行字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/deposits/{id}/refund:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 人工退款或解冻
+      operationId: refundDepositManually
+      description: 写操作需带 X-Request-Id；原因/审批字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/refunds:
+    get:
+      tags: [admin]
+      summary: 退款队列
+      operationId: listRefunds
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [admin]
+      summary: 申请退款
+      operationId: createRefund
+      description: 写操作需带 X-Request-Id；申请字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/refunds/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 审批退款
+      operationId: approveRefund
+      description: 写操作需带 X-Request-Id；审批字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/refunds/{id}/execute:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [admin]
+      summary: 执行退款
+      operationId: executeRefund
+      description: 写操作需带 X-Request-Id；执行字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/reconciliation/daily:
+    get:
+      tags: [admin]
+      summary: 日结差异
+      operationId: getDailyReconciliation
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/audit-logs:
+    get:
+      tags: [admin]
+      summary: 审计日志
+      operationId: listAuditLogs
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/employees:
+    get:
+      tags: [admin]
+      summary: 员工查询（CRUD）
+      operationId: listEmployees
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [admin]
+      summary: 创建员工（CRUD）
+      operationId: createEmployee
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新员工（CRUD）
+      operationId: updateEmployee
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    delete:
+      tags: [admin]
+      summary: 删除员工（CRUD）
+      operationId: deleteEmployee
+      description: 写操作需带 X-Request-Id；删除方式待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/roles:
+    get:
+      tags: [admin]
+      summary: 角色查询（CRUD）
+      operationId: listRoles
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [admin]
+      summary: 创建角色（CRUD）
+      operationId: createRole
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新角色（CRUD）
+      operationId: updateRole
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    delete:
+      tags: [admin]
+      summary: 删除角色（CRUD）
+      operationId: deleteRole
+      description: 写操作需带 X-Request-Id；删除方式待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/configs:
+    get:
+      tags: [admin]
+      summary: 查询参数
+      operationId: listAdminConfigs
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      tags: [admin]
+      summary: 更新参数
+      operationId: updateAdminConfigs
+      description: 写操作需带 X-Request-Id；字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/common/upload:
+    post:
+      tags: [common]
+      summary: 上传文件
+      operationId: uploadFile
+      description: 写操作需带 X-Request-Id；文件元数据、类型和返回字段待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/common/pay/callback:
+    post:
+      tags: [common]
+      summary: 支付回调
+      operationId: paymentCallback
+      description: 回调签名通过 X-Pay-Signature 传递；写操作需带 X-Request-Id。请求字段来自 SRS 9.3 示例。
+      security: []
+      parameters:
+        - name: X-Pay-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentCallbackRequest' }
+      x-contract-status: partial-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/common/health:
+    get:
+      tags: [common]
+      summary: 健康检查
+      operationId: healthCheck
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/common/metrics:
+    get:
+      tags: [common]
+      summary: 指标
+      operationId: getMetrics
+      description: SRS 标注为内网接口；网络边界及响应格式待补。
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { description: 指标格式待补 }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      description: SRS 使用的资源路径标识；具体格式待补。
+      schema:
+        type: string
+  responses:
+    ResultResponse:
+      description: 统一业务响应
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Result' }
+    ErrorResponse:
+      description: 错误响应；业务码与 HTTP 映射见 errors.md
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResult' }
+  schemas:
+    Result:
+      type: object
+      required: [code, msg, data, traceId, timestamp]
+      properties:
+        code:
+          type: integer
+          description: 成功为 200；错误码见 errors.md。
+        msg:
+          type: string
+        data:
+          description: SRS 规定统一 Result 包装；各接口数据结构按端点定义或标为待补。
+        traceId:
+          type: string
+        timestamp:
+          type: string
+          description: 时间格式按 SRS 9.1 的 yyyy-MM-dd HH:mm:ss。
+    ErrorResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+      description: 错误时 code 为 errors.md 中的业务码。
+    QuoteRequest:
+      type: object
+      description: SRS 示例字段；字段必填性待补充确认。
+      properties:
+        storeId: { type: integer }
+        modelId: { type: integer }
+        pickupTime: { type: string, description: yyyy-MM-dd HH:mm:ss }
+        returnTime: { type: string, description: yyyy-MM-dd HH:mm:ss }
+        premiumInsurance: { type: boolean }
+    QuoteResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/QuoteData'
+    QuoteData:
+      type: object
+      description: SRS 示例字段；字段必填性、押金组成待补充确认。
+      properties:
+        quoteNo: { type: string }
+        days: { type: integer }
+        dailyRates:
+          type: array
+          items: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        rentAmount: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        insuranceAmount: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        depositAmount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          description: SRS 样例字段；金额组成未定义。
+        totalAmount: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        expireAt: { type: string, description: yyyy-MM-dd HH:mm:ss }
+        priceRuleVersion: { type: string }
+    CreateOrderRequest:
+      type: object
+      description: SRS 下单示例字段；字段必填性待补充确认。
+      properties:
+        quoteNo: { type: string }
+    CreateOrderResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CreateOrderData'
+    CreateOrderData:
+      type: object
+      description: SRS 下单示例字段；字段必填性、金额口径待补充确认。
+      properties:
+        orderNo: { type: string }
+        status:
+          type: string
+          enum: [WAIT_PAY, WAIT_CONFIRM, WAIT_PICKUP, IN_USE, WAIT_SETTLE, DISPUTED, COMPLETED, CANCELLED, BREACH]
+        payAmount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          description: 按 SRS 下单示例返回；金额口径外的其他字段待补。
+        depositAmount:
+          type: string
+          pattern: '^[0-9]+\.[0-9]{2}$'
+          description: SRS 示例字段；押金组成未定义。
+        payExpireAt: { type: string, description: yyyy-MM-dd HH:mm:ss }
+    CancelPreviewResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CancelPreviewData'
+    CancelPreviewData:
+      type: object
+      description: SRS 取消试算示例字段；字段必填性待补充确认。
+      properties:
+        cancelFee: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        refundRent: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        refundInsurance: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        refundDeposit: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        ruleVersion: { type: string }
+    AcceptOrderRequest:
+      type: object
+      description: SRS 接单绑车示例字段；字段必填性待补充确认。
+      properties:
+        carId: { type: integer }
+    PaymentCallbackRequest:
+      type: object
+      description: SRS 支付回调示例字段；字段必填性及状态枚举待补充确认。
+      properties:
+        outTradeNo: { type: string }
+        channelTradeNo: { type: string }
+        amount: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+        status: { type: string }
+        paidAt: { type: string, description: yyyy-MM-dd HH:mm:ss }
+    PageResult:
+      type: object
+      description: SRS 9.1 提及分页 PageResult，但未定义字段；待补 schema。
+      x-contract-status: pending-schema
