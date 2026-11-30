@@ -34,6 +34,7 @@ public class GlobalExceptionHandler {
             return systemError(traceId);
         }
         if (exception.getCode() == SYSTEM_ERROR_CODE) {
+            LOGGER.error("System business exception traceId={}", traceId, exception);
             return systemError(traceId);
         }
 
