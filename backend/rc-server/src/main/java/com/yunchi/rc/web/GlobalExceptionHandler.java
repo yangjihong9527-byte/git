@@ -9,8 +9,12 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import jakarta.validation.ConstraintViolationException;
 
 import java.time.Clock;
 
@@ -54,6 +58,17 @@ public class GlobalExceptionHandler {
         String traceId = traceIdOf(request);
         LOGGER.warn("Unreadable request body traceId={}", traceId);
 
+        Result<Void> result = Result.failure(
+                INVALID_PARAMETER_CODE, INVALID_PARAMETER_MESSAGE, traceId, clock);
+        return ResponseEntity.badRequest().body(result);
+    }
+
+    @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class,
+            MissingServletRequestParameterException.class, TypeMismatchException.class})
+    public ResponseEntity<Result<Void>> handleInvalidParameter(Exception exception,
+                                                                HttpServletRequest request) {
+        String traceId = traceIdOf(request);
+        LOGGER.warn("Invalid request parameter traceId={}", traceId);
         Result<Void> result = Result.failure(
                 INVALID_PARAMETER_CODE, INVALID_PARAMETER_MESSAGE, traceId, clock);
         return ResponseEntity.badRequest().body(result);

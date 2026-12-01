@@ -24,8 +24,8 @@ public class StoreService {
     }
 
     @Transactional
-    public void updateStore(StoreRecord store) {
-        storeMapper.updateByStoreNo(store);
+    public boolean updateStore(StoreRecord store) {
+        return storeMapper.updateByStoreNo(store) == 1;
     }
 
     @Transactional

@@ -6,5 +6,6 @@ public record StoreRecord(
         String name,
         String cityCode,
         String address,
-        String status) {
+        String status,
+        int version) {
 }

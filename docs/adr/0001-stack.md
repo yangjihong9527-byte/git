@@ -37,7 +37,7 @@ $env:PATH = "$idea\jbr\bin;$env:PATH"
 & "$idea\plugins\maven\lib\maven3\bin\mvn.cmd" -B -f backend/pom.xml '-Duser.timezone=UTC' test
 ```
 
-- 结果：31 项通过，0 失败、0 错误、0 跳过。覆盖 Spring 上下文启动、Flyway V1 迁移、MyBatis 查询、Redis 读写及 Web/OpenAPI 测试。
+- 结果：截至 M0-T8 前，31 项通过，0 失败、0 错误、0 跳过。覆盖 Spring 上下文启动、Flyway V1 迁移、MyBatis 查询、Redis 读写及 Web/OpenAPI 测试；M0-T8 后续验证以 M0 模块卡记录为准。
 - 结论：当前 M0 工程及已接入依赖可在 Boot 3.3.13/JDK 17 下编译并运行测试；在本次已覆盖范围内没有发现 Jakarta 迁移阻塞。
 - 限制：本记录是当前工程的兼容性证据，不等同于 SRS D6 要求的完整 W1 两天 spike。ShedLock、Testcontainers 等 M1 相关依赖与场景尚未在该验证中覆盖；M1 技术基线仍须待完整 spike 与负责人评审后冻结。
 

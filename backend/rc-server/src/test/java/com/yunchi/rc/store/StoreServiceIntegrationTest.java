@@ -60,11 +60,36 @@ class StoreServiceIntegrationTest {
         }
     }
 
+    @Test
+    void rejectsStaleStoreUpdateWithoutOverwritingNewerData() {
+        String storeNo = uniqueStoreNo("VERSION");
+        StoreRecord initial = store(storeNo, "初始门店", "310000", "ENABLED", 0);
+        storeService.createStores(List.of(initial));
+
+        try {
+            assertThat(storeService.updateStore(
+                    store(storeNo, "新版本门店", "320000", "ENABLED", 0))).isTrue();
+            assertThat(storeService.updateStore(
+                    store(storeNo, "过期门店", "330000", "DISABLED", 0))).isFalse();
+
+            StoreRecord latest = storeService.findByStoreNo(storeNo);
+            assertThat(latest.name()).isEqualTo("新版本门店");
+            assertThat(latest.cityCode()).isEqualTo("320000");
+            assertThat(latest.version()).isEqualTo(1);
+        } finally {
+            storeService.deleteStore(storeNo);
+        }
+    }
+
     private static String uniqueStoreNo(String prefix) {
         return prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
     }
 
     private static StoreRecord store(String storeNo, String name, String cityCode, String status) {
-        return new StoreRecord(null, storeNo, name, cityCode, "集成测试地址", status);
+        return store(storeNo, name, cityCode, status, 0);
+    }
+
+    private static StoreRecord store(String storeNo, String name, String cityCode, String status, int version) {
+        return new StoreRecord(null, storeNo, name, cityCode, "集成测试地址", status, version);
     }
 }

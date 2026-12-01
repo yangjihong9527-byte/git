@@ -3,6 +3,7 @@ package com.yunchi.rc;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import jakarta.validation.ConstraintViolationException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunchi.rc.common.api.Result;
 import com.yunchi.rc.common.exception.BizException;
@@ -15,12 +16,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.MethodParameter;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.beans.TypeMismatchException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -147,6 +153,30 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value(40001))
                 .andExpect(jsonPath("$.msg").value("参数校验失败"))
                 .andExpect(jsonPath("$.traceId").isNotEmpty());
+    }
+
+    @Test
+    void parameterBindingAndValidationExceptionsMapToBadRequest40001() throws Exception {
+        MethodParameter methodParameter = new MethodParameter(
+                ProbeController.class.getDeclaredMethod("echo", Map.class), 0);
+        MethodArgumentNotValidException invalidBody = new MethodArgumentNotValidException(
+                methodParameter, new BeanPropertyBindingResult(Map.of(), "body"));
+        Exception[] exceptions = {
+                invalidBody,
+                new ConstraintViolationException("invalid parameter", java.util.Set.of()),
+                new MissingServletRequestParameterException("storeId", "Long"),
+                new TypeMismatchException("invalid", Long.class)
+        };
+
+        for (int i = 0; i < exceptions.length; i++) {
+            ResponseEntity<Result<Void>> response = handler.handleInvalidParameter(
+                    exceptions[i], requestWithTraceId("trace-parameter-" + i));
+
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals(40001, response.getBody().code());
+            assertEquals("参数校验失败", response.getBody().msg());
+            assertEquals("trace-parameter-" + i, response.getBody().traceId());
+        }
     }
 
     @RestController

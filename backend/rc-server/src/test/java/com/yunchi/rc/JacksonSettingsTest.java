@@ -21,12 +21,12 @@ class JacksonSettingsTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void serializesDateAsShanghaiIsoString() throws Exception {
+    void serializesDateAsShanghaiContractString() throws Exception {
         DatePayload value = new DatePayload(
                 Date.from(Instant.parse("2026-11-30T00:00:00Z")));
 
         assertThat(objectMapper.writeValueAsString(value))
-                .isEqualTo("{\"value\":\"2026-11-30T08:00:00.000+08:00\"}");
+                .isEqualTo("{\"value\":\"2026-11-30 08:00:00\"}");
     }
 
     @Test

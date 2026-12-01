@@ -15,7 +15,7 @@ M0-T5 要求为后端增加 MyBatis、Redis、Jackson 配置和一个真实数�
 - 保留 Spring Boot 自动配置的 `StringRedisTemplate` 与 `ObjectMapper`，不声明自定义全局 Bean。
 - 数据访问只实现 `store` 的只读按城市查启用门店示例。SQL 与冻结 DDL 对齐，不新增表、字段或接口。
 - Redis 地址、端口、密码分别使用 `RC_REDIS_HOST`、`RC_REDIS_PORT`、`RC_REDIS_PASSWORD`。本地 Compose 当前不设 Redis 密码，因此示例密码为空；生产凭据不得写入仓库。
-- 集成测试通过 `RC_M0_IT_ENABLED=true` 显式启用，直接连接实际 MySQL/Redis；不引入 Testcontainers。
+- M0-T5 集成测试通过 `RC_M0_IT_ENABLED=true` 显式启用，直接连接开发者提供的实际 MySQL/Redis；M0-T5 不引入 Testcontainers 测试依赖。此决定仅限定 M0-T5 测试实现，不改变 ADR-0001 记录的 V1 Testcontainers 技术目标。
 
 ## 兼容性核验
 
@@ -25,7 +25,7 @@ MyBatis 3.0.4 的发布 POM 使用 Spring Boot 3.4.0 作为其自身构建 BOM�
 
 - **继续只用 `JdbcTemplate`**：能完成 SQL 查询，但不满足 M0-T5 明确的 MyBatis 配置产出；否决。
 - **使用 MyBatis-Plus**：本任务只需一个查询，引入额外约定没有收益；否决。
-- **Testcontainers**：本任务设计已选择开发者提供的本地 MySQL/Redis，避免增加容器测试依赖；否决。
+- **Testcontainers**：M0-T5 选择开发者提供的本地 MySQL/Redis，避免在该任务中增加容器测试依赖；不代表否决 V1 目标中的 Testcontainers。
 - **手写 Redis 客户端或 JSON mapper Bean**：Spring Boot Starter 已提供标准集成；否决。
 
 ## 影响
