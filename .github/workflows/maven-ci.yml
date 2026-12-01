@@ -1,0 +1,53 @@
+name: Maven CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: rc
+          MYSQL_USER: rc
+          MYSQL_PASSWORD: rc
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --health-start-period=30s
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      RC_DB_URL: jdbc:mysql://127.0.0.1:3306/rc?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      RC_DB_USER: rc
+      RC_DB_PASSWORD: rc
+      RC_REDIS_HOST: 127.0.0.1
+      RC_REDIS_PORT: 6379
+      RC_REDIS_PASSWORD: ''
+      RC_M0_IT_ENABLED: 'true'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Verify backend
+        run: mvn -B -f backend/pom.xml verify
