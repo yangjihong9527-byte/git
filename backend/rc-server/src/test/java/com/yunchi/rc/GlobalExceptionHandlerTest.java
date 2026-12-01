@@ -1,27 +1,37 @@
 package com.yunchi.rc;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunchi.rc.common.api.Result;
 import com.yunchi.rc.common.exception.BizException;
 import com.yunchi.rc.web.GlobalExceptionHandler;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.core.read.ListAppender;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import org.junit.jupiter.api.AfterEach;
+import com.yunchi.rc.web.TraceIdFilter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.slf4j.MDC;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class GlobalExceptionHandlerTest {
 
@@ -30,9 +40,10 @@ class GlobalExceptionHandlerTest {
             ZoneId.of("Asia/Shanghai"));
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler(clock);
 
-    @AfterEach
-    void clearMdc() {
-        MDC.clear();
+    private MockHttpServletRequest requestWithTraceId(String traceId) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE, traceId);
+        return request;
     }
 
     @ParameterizedTest
@@ -43,14 +54,14 @@ class GlobalExceptionHandlerTest {
             "50000, 500"
     })
     void confirmedBusinessCodeUsesConfirmedHttpStatus(int code, int expectedStatus) {
-        MDC.put("traceId", "trace-code-" + code);
+        String traceId = "trace-code-" + code;
 
         ResponseEntity<Result<Void>> response = handler.handleBusinessException(
-                new BizException(code, "业务错误"));
+                new BizException(code, "业务错误"), requestWithTraceId(traceId));
 
         assertEquals(expectedStatus, response.getStatusCode().value());
         assertEquals(code, response.getBody().code());
-        assertEquals("trace-code-" + code, response.getBody().traceId());
+        assertEquals(traceId, response.getBody().traceId());
         if (code == 50000) {
             assertEquals("系统异常", response.getBody().msg());
         } else {
@@ -60,10 +71,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unexpectedExceptionUsesGenericHttp500Response() throws Exception {
-        MDC.put("traceId", "trace-system");
-
         ResponseEntity<Result<Void>> response = handler.handleUnexpectedException(
-                new RuntimeException("secret detail"));
+                new RuntimeException("secret detail"), requestWithTraceId("trace-system"));
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertEquals(50000, response.getBody().code());
@@ -79,11 +88,12 @@ class GlobalExceptionHandlerTest {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
-        MDC.put("traceId", "trace-pending-" + code);
+        String traceId = "trace-pending-" + code;
 
         ResponseEntity<Result<Void>> response;
         try {
-            response = handler.handleBusinessException(new BizException(code, "detail"));
+            response = handler.handleBusinessException(
+                    new BizException(code, "detail"), requestWithTraceId(traceId));
         } finally {
             logger.detachAppender(appender);
             appender.stop();
@@ -93,7 +103,7 @@ class GlobalExceptionHandlerTest {
         assertEquals(50000, response.getBody().code());
         assertEquals("系统异常", response.getBody().msg());
         assertFalse(appender.list.isEmpty());
-        assertEquals("Unmapped business code " + code + " traceId=trace-pending-" + code,
+        assertEquals("Unmapped business code " + code + " traceId=" + traceId,
                 appender.list.get(0).getFormattedMessage());
     }
 
@@ -103,11 +113,12 @@ class GlobalExceptionHandlerTest {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
-        MDC.put("traceId", "trace-business-system");
 
         ResponseEntity<Result<Void>> response;
         try {
-            response = handler.handleBusinessException(new BizException(50000, "secret server detail"));
+            response = handler.handleBusinessException(
+                    new BizException(50000, "secret server detail"),
+                    requestWithTraceId("trace-business-system"));
         } finally {
             logger.detachAppender(appender);
             appender.stop();
@@ -120,5 +131,30 @@ class GlobalExceptionHandlerTest {
         assertEquals("System business exception traceId=trace-business-system",
                 appender.list.get(0).getFormattedMessage());
         assertEquals("secret server detail", appender.list.get(0).getThrowableProxy().getMessage());
+    }
+
+    @Test
+    void malformedJsonBodyBecomesParameterErrorInsteadOfSystemError() throws Exception {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ProbeController())
+                .setControllerAdvice(handler)
+                .addFilters(new TraceIdFilter())
+                .build();
+
+        mvc.perform(post("/api/probe")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.msg").value("参数校验失败"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
+    }
+
+    @RestController
+    static class ProbeController {
+
+        @PostMapping("/api/probe")
+        Map<String, String> echo(@RequestBody Map<String, String> body) {
+            return body;
+        }
     }
 }

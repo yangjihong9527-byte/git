@@ -1,0 +1,46 @@
+name: rc-local
+
+# 本地依赖环境（M0-T4）。真实密钥不得入库；只用于本地开发。
+# 本机若已有原生 MySQL 占用 3306，用 RC_DB_PORT 换一个宿主端口。
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: rc-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?在 .env 中设置}
+      MYSQL_DATABASE: rc
+      MYSQL_USER: ${RC_DB_USER:-rc}
+      MYSQL_PASSWORD: ${RC_DB_PASSWORD:?在 .env 中设置}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    ports:
+      - "${RC_DB_PORT:-3306}:3306"
+    volumes:
+      - rc-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7
+    container_name: rc-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${RC_REDIS_PORT:-6379}:6379"
+    volumes:
+      - rc-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  rc-mysql-data:
+  rc-redis-data:

@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: rc-server
+  datasource:
+    url: '${RC_DB_URL:jdbc:mysql://127.0.0.1:3306/rc?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}'
+    username: '${RC_DB_USER:rc}'
+    password: '${RC_DB_PASSWORD:}'
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+  data:
+    redis:
+      host: '${RC_REDIS_HOST:127.0.0.1}'
+      port: '${RC_REDIS_PORT:6379}'
+      password: '${RC_REDIS_PASSWORD:}'
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] [%thread] %logger{36} : %msg%n"

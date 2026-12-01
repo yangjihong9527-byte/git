@@ -2,11 +2,13 @@ package com.yunchi.rc.web;
 
 import com.yunchi.rc.common.api.Result;
 import com.yunchi.rc.common.exception.BizException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -18,6 +20,8 @@ public class GlobalExceptionHandler {
     private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final int SYSTEM_ERROR_CODE = 50000;
     private static final String SYSTEM_ERROR_MESSAGE = "系统异常";
+    private static final int INVALID_PARAMETER_CODE = 40001;
+    private static final String INVALID_PARAMETER_MESSAGE = "参数校验失败";
 
     private final Clock clock;
 
@@ -26,8 +30,9 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(BizException.class)
-    public ResponseEntity<Result<Void>> handleBusinessException(BizException exception) {
-        String traceId = MDC.get("traceId");
+    public ResponseEntity<Result<Void>> handleBusinessException(BizException exception,
+                                                               HttpServletRequest request) {
+        String traceId = traceIdOf(request);
         HttpStatus status = statusFor(exception.getCode());
         if (status == null) {
             LOGGER.error("Unmapped business code {} traceId={}", exception.getCode(), traceId);
@@ -43,9 +48,21 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).body(result);
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Result<Void>> handleUnreadableRequestBody(HttpMessageNotReadableException exception,
+                                                                  HttpServletRequest request) {
+        String traceId = traceIdOf(request);
+        LOGGER.warn("Unreadable request body traceId={}", traceId);
+
+        Result<Void> result = Result.failure(
+                INVALID_PARAMETER_CODE, INVALID_PARAMETER_MESSAGE, traceId, clock);
+        return ResponseEntity.badRequest().body(result);
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Result<Void>> handleUnexpectedException(Exception exception) {
-        String traceId = MDC.get("traceId");
+    public ResponseEntity<Result<Void>> handleUnexpectedException(Exception exception,
+                                                                 HttpServletRequest request) {
+        String traceId = traceIdOf(request);
         LOGGER.error("Unexpected request exception traceId={}", traceId, exception);
         return systemError(traceId);
     }
@@ -54,6 +71,11 @@ public class GlobalExceptionHandler {
         Result<Void> result = Result.failure(
                 SYSTEM_ERROR_CODE, SYSTEM_ERROR_MESSAGE, traceId, clock);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(result);
+    }
+
+    private String traceIdOf(HttpServletRequest request) {
+        Object traceId = request.getAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE);
+        return traceId instanceof String value ? value : MDC.get(TraceIdFilter.TRACE_ID_ATTRIBUTE);
     }
 
     private HttpStatus statusFor(int code) {

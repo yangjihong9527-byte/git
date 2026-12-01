@@ -7,6 +7,14 @@
 | `openapi.yaml` | SRS 接口清单、明确的示例 schema、通用响应及待补标记 | 草案；多数接口 schema 待补 |
 | `state.md` | SRS 已定义的状态取值、转换和守卫 | 按 SRS 汇总；未定义转换不推断 |
 | `errors.md` | SRS 错误码与 HTTP 映射 | 错误码已汇总；标 `*` 的 HTTP 映射待确认 |
+| `ddl-v1-baseline.md` | `store`、`sys_config` 基线表结构 | 已冻结（ADR-0005）；`V1__baseline.sql` 的唯一依据 |
+
+## OpenAPI 文档
+
+- `openapi.yaml` 是完整接口清单草案和契约维护来源，覆盖 SRS 已列出的接口；它不代表这些接口都已实现。
+- `/v3/api-docs` 由 SpringDoc 根据当前 Spring MVC 实现生成，只描述运行中的接口。两份文档范围不同，不要求路径集合相同。
+- 自动校验从 SRS 9.2 接口表核对契约中的路径与方法，并检查每个操作的 `operationId`、响应定义和 `x-contract-status`。`pending-schema`、`partial-schema` 仍允许保留，校验不会推导或补造接口字段。
+- 补齐请求/响应 schema 并经负责人评审前，整份契约保持草案状态。
 
 ## 冻结规则
 

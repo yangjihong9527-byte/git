@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunchi.rc.store.StoreMapper">
+    <select id="findEnabledByCityCode" parameterType="string"
+            resultType="com.yunchi.rc.store.StoreRecord">
+        SELECT id, store_no, name, city_code, address, status
+        FROM store
+        WHERE city_code = #{cityCode} AND status = 'ENABLED'
+        ORDER BY id ASC
+    </select>
+</mapper>

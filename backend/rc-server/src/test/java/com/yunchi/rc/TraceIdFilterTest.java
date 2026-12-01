@@ -11,6 +11,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -36,6 +37,7 @@ class TraceIdFilterTest {
         assertNotNull(observed.get());
         assertFalse(observed.get().isBlank());
         assertNull(MDC.get("traceId"));
+        assertEquals(observed.get(), request.getAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE));
     }
 
     @Test
