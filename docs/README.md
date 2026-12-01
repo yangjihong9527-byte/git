@@ -14,9 +14,15 @@
 
 ## 目录
 
-- `modules/`：每个模块开工前从 `_TEMPLATE.md` 复制成 `MN.md`，补全后使用。
-- `contracts/`：`openapi.yaml`、`state.md`、`errors.md`；W1 冻结。
-- `adr/`：技术/业务决策记录；改契约、依赖、DDL 前先写 ADR。
+- `backend/`：Java 后端 Maven 聚合工程。`rc-common` 放跨域通用代码，`rc-pojo` 放共享数据对象，`rc-server` 是单体应用入口；`rc-server` 内按业务域划包，配置、Web 适配和持久层分别放在 `config/`、`web/`、对应域包中。
+- `web/`：门店工作台与运营后台的 Vue 应用；共享 API、格式化和权限约定，不拆成两套应用。
+- `miniprogram/`：面向租车用户的微信小程序；页面按 F1—F3 用户流程组织。
+- `scripts/`：本地开发、数据准备、冒烟和契约校验脚本；脚本须可重复运行且不得写入密钥。
+- `docs/modules/`：模块卡；开工前从 `_TEMPLATE.md` 复制并填写范围、契约、允许路径和验收命令。
+- `docs/contracts/`：OpenAPI、状态、错误码和 DDL 契约；业务字段与规则以评审后的契约为准。
+- `docs/adr/`：技术/业务决策记录；改依赖、契约、DDL 或部署拓扑前先记录决策和回滚方式。
+- `docs/superpowers/specs/`、`docs/superpowers/plans/`：经确认的设计说明与实施计划；按任务关联，不代替正式契约或 ADR。
+- 各根目录的 `README.md` 提供目录入口和使用约定，不复制需求、业务规则与验收细节；这些内容以 SRS、契约和模块卡为准，避免维护出冲突版本。
 - 原 PRD、审计报告、复核意见只读；需要修订时在 SRS/开发 PRD 里改，并记录变更。
 
 ## 版本记录
@@ -35,3 +41,4 @@
 | 2026-11-30 | V1.9 | 推进 M0-T5：接入 MyBatis/Redis/Jackson 配置，MySQL 查询通过；Redis 集成验收待服务就绪 |
 | 2026-12-01 | V2.0 | 完成 M0-T5 两类集成验收；记录 M0-T4 当前 Docker Hub 镜像拉取与本机 MySQL 凭据阻塞 |
 | 2026-12-01 | V2.1 | 完成 M0-T4：Compose MySQL/Redis 健康检查及真实连接集成验收 |
+| 2026-12-01 | V2.2 | 补充 M0 目录约定和 Boot 3.3.13/JDK 17 兼容性验证记录；完整 W1 spike 与 M1 基线冻结仍待评审 |
