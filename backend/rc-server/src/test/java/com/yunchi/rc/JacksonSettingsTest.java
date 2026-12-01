@@ -3,18 +3,22 @@ package com.yunchi.rc;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunchi.rc.common.api.Result;
+import com.yunchi.rc.config.JacksonConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
+import org.springframework.context.annotation.Import;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @JsonTest
+@Import(JacksonConfig.class)
 class JacksonSettingsTest {
 
     @Autowired
@@ -27,6 +31,16 @@ class JacksonSettingsTest {
 
         assertThat(objectMapper.writeValueAsString(value))
                 .isEqualTo("{\"value\":\"2026-11-30 08:00:00\"}");
+    }
+
+    @Test
+    void serializesAndDeserializesLocalDateTimeAsContractString() throws Exception {
+        LocalDateTime value = LocalDateTime.of(2026, 10, 23, 18, 0);
+        String json = objectMapper.writeValueAsString(new LocalDateTimePayload(value));
+
+        assertThat(json).isEqualTo("{\"value\":\"2026-10-23 18:00:00\"}");
+        assertThat(objectMapper.readValue(json, LocalDateTimePayload.class).value())
+                .isEqualTo(value);
     }
 
     @Test
@@ -45,4 +59,6 @@ class JacksonSettingsTest {
     }
 
     private record DatePayload(Date value) {}
+
+    private record LocalDateTimePayload(LocalDateTime value) {}
 }
