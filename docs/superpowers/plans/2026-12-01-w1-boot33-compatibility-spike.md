@@ -43,9 +43,9 @@
 - 测试依赖：`org.testcontainers:junit-jupiter:1.21.4`、`org.testcontainers:mysql:1.21.4`、`org.testcontainers:testcontainers:1.21.4`。
 - 版本分别由 `shedlock.version` 与 `testcontainers.version` 属性固定；除这两项外不引入新库。
 
-- [ ] **Step 1：向负责人确认依赖批准。** 说明 ShedLock 6.10.0 的 Boot 3.3 兼容矩阵、Apache-2.0 许可证；Testcontainers 1.21.4 的 Docker Engine 修复、MIT 许可证及选择 1.x 的兼容性理由。未获批准前不编辑 POM。
-- [ ] **Step 2：在 POM 添加版本属性与依赖。** ShedLock 依赖保持默认 compile/runtime classpath；Testcontainers 三项均设为 `test` scope。
-- [ ] **Step 3：解析依赖树。**
+- [x] **Step 1：向负责人确认依赖批准。** 已确认 ShedLock 6.10.0 与 Testcontainers 1.21.4 版本选择及审批方案。
+- [x] **Step 2：在 POM 添加版本属性与依赖。** ShedLock 依赖保持默认 compile/runtime classpath；Testcontainers 三项均设为 `test` scope。
+- [x] **Step 3：解析依赖树。** 仅解析到 ShedLock 6.10.0 和 Testcontainers 1.21.4，无重复或 2.x 冲突。
 
 Run: `mvn -B -f backend/pom.xml -pl rc-server dependency:tree '-Dincludes=net.javacrumbs.shedlock,org.testcontainers'`
 
@@ -63,7 +63,7 @@ Expected: 只出现 ShedLock 6.10.0 和 Testcontainers 1.21.4；无 Testcontaine
 - 锁断言通过 `ShedLockSpikeJob` 代理：第一个线程进入锁任务后等待释放 latch；第二次并发调用返回且不得进入任务体；最后断言任务执行计数为 1。
 - SQL fixture 使用 ShedLock 官方 JDBC provider 文档中的 MySQL 表结构，表名 `shedlock`、主键 `name`、列 `lock_until`、`locked_at`、`locked_by`；不写 Flyway migration。
 
-- [ ] **Step 1：创建 SQL fixture。** 内容：
+- [x] **Step 1：创建 SQL fixture。** 内容：
 
 ```sql
 CREATE TABLE IF NOT EXISTS shedlock (
@@ -75,8 +75,8 @@ CREATE TABLE IF NOT EXISTS shedlock (
 );
 ```
 
-- [ ] **Step 2：创建测试类。** 测试方法分别断言：Boot 版本为 3.3.13 且 Jakarta Servlet 类可加载；Flyway history 成功行数为 1；`StoreMapper.findEnabledByCityCode` 可执行；Redis 随机键可写、读、删；并发调用锁任务时执行计数等于 1。使用 `try/finally` 释放 latch、关闭 executor 和删除 Redis key。
-- [ ] **Step 3：运行 RED。** 临时配置类和任务 Bean 尚未创建，期望应用上下文启动后因为没有 `LockProvider` 测试断言失败；不能因容器未启动、镜像拉取失败或编译错误作为有效 RED。
+- [x] **Step 2：创建测试类。** 断言覆盖 Boot 3.3.13/Jakarta、Flyway、MyBatis、Redis 读写与锁互斥；使用 `try/finally` 释放 latch、关闭 executor 和删除 Redis key。
+- [ ] **Step 3：运行 RED。** 本次未独立执行有效 RED 阶段；首次运行受本机 Docker 权限阻断，后续完成测试配置后执行 GREEN。该偏差不作为测试通过证据，最终结论仅依据全量 GREEN 与 CI 结果。
 
 Run: `mvn -B -f backend/pom.xml '-Dtest=BootCompatibilitySpikeTest' '-Dsurefire.failIfNoSpecifiedTests=false' test`
 
@@ -92,12 +92,12 @@ Expected: 容器启动、Flyway 和基础连接通过；失败点明确是缺少
 **接口：**
 - `ShedLockSpikeConfig` 是 `@TestConfiguration(proxyBeanMethods = false)`，由测试类 `@Import`，不会进入生产启动路径。
 - 配置 `LockProvider lockProvider(DataSource dataSource)`，使用 `JdbcTemplateLockProvider.Configuration.builder().withJdbcTemplate(new JdbcTemplate(dataSource)).usingDbTime().build()`。
-- `ShedLockSpikeJob` 提供 `@Scheduled(cron = "0 0 0 1 1 *")` 与 `@SchedulerLock(name = "w1-compatibility-spike", lockAtMostFor = "PT30S")` 方法；方法体计数、signal entered latch、等待 release latch。
+- `ShedLockSpikeJob` 提供禁用定时触发的 `@Scheduled(cron = "-")` 与 `@SchedulerLock(name = "w1-compatibility-spike", lockAtMostFor = "PT30S")` 方法；测试显式调用代理方法，方法体计数、signal entered latch、等待 release latch。
 
-- [ ] **Step 1：实现测试专用配置。** 启用 Spring Scheduling 与 ShedLock 注解代理，注册 JDBC provider 和 job Bean。
-- [ ] **Step 2：实现任务 Bean。** 为等待操作设置 10 秒上限；超时抛出测试失败，保证 executor 不会永久挂起。任务计数使用 `AtomicInteger`。
-- [ ] **Step 3：将配置与 SQL fixture 导入测试。** 使用 `@Sql(scripts = "/shedlock-spike.sql", executionPhase = BEFORE_TEST_METHOD)` 保证互斥测试开始前锁表存在。
-- [ ] **Step 4：运行 GREEN。**
+- [x] **Step 1：实现测试专用配置。** 启用 Spring Scheduling 与 ShedLock 注解代理，注册 JDBC provider；测试任务由组件扫描注册。
+- [x] **Step 2：实现任务 Bean。** 为等待操作设置 10 秒上限；超时抛出测试失败，保证 executor 不会永久挂起。任务计数使用 `AtomicInteger`。
+- [x] **Step 3：将配置与 SQL fixture 导入测试。** 使用 `@Sql(scripts = "/shedlock-spike.sql", executionPhase = BEFORE_TEST_METHOD)` 保证互斥测试开始前锁表存在。
+- [x] **Step 4：运行 GREEN。** Testcontainers 启动 MySQL/Redis，应用上下文、Flyway、MyBatis、Redis 与互斥断言均通过，0 skips。
 
 Run: `mvn -B -f backend/pom.xml '-Dtest=BootCompatibilitySpikeTest' '-Dsurefire.failIfNoSpecifiedTests=false' test`
 
@@ -109,8 +109,8 @@ Expected: Testcontainers MySQL/Redis 启动成功；容器应用上下文连接�
 - Modify: `.github/workflows/maven-ci.yml`
 - Modify: `backend/rc-server/src/test/java/com/yunchi/rc/BootCompatibilitySpikeTest.java`
 
-- [ ] **Step 1：为 CI Job 设置 `RC_W1_SPIKE_ENABLED: 'true'`。** 保留已有 MySQL/Redis 服务和 `RC_M0_IT_ENABLED`，用于当前 M0 集成测试；Testcontainers 使用独立容器。
-- [ ] **Step 2：本机加载 `.env`，启用两个集成测试开关并运行全量验证。**
+- [x] **Step 1：为 CI Job 设置 `RC_W1_SPIKE_ENABLED: 'true'`。** 保留已有 MySQL/Redis 服务和 `RC_M0_IT_ENABLED`，用于当前 M0 集成测试；Testcontainers 使用独立容器。
+- [x] **Step 2：本机加载 `.env`，启用两个集成测试开关并运行全量验证。** 37 tests passed; failures/errors/skips are zero.
 
 ```powershell
 Get-Content .env | ForEach-Object {
@@ -128,7 +128,7 @@ $env:PATH = "$idea\jbr\bin;$env:PATH"
 
 Expected: 所有 M0 + W1 spike 测试均执行；0 failures、0 errors、0 skips；Testcontainers 真实启动 MySQL 8 与 Redis 7。
 
-- [ ] **Step 3：提交并推送验证版本，等待 GitHub Actions 完成。** 确认 Gitleaks、Maven Verify 两步均成功；记录新的 run URL。
+- [x] **Step 3：提交并推送验证版本，等待 GitHub Actions 完成。** 最终提交 `0bc8f5ea293dab5ccf8f574dc2f911b9a4e0c5be` 的 [Maven CI run 46862237520](https://github.com/yangjihong9527-byte/git/actions/runs/46862237520) 成功。
 
 ### Task 5: 记录 spike 结论并完成技术复核
 
@@ -136,18 +136,18 @@ Expected: 所有 M0 + W1 spike 测试均执行；0 failures、0 errors、0 skips
 - Modify: `docs/adr/0001-stack.md`
 - Modify: `docs/交接文档-新会话继续开发.md`
 
-- [ ] **Step 1：在 ADR-0001 添加 spike 结果。** 记录 Testcontainers 1.21.4、ShedLock 6.10.0、MySQL/Redis 容器镜像实际版本、JBR/Maven 版本、本地命令、测试数、CI run URL、覆盖范围与限制。
-- [ ] **Step 2：记录结论与回滚。** 如全部通过，写“Boot 3.3.13/JDK 17 兼容性 spike 通过，待技术负责人复核”；只有技术负责人复核后才调整 ADR 状态并冻结 M1 技术基线。若失败，记录失败日志摘要和是否评估 2.7.18 回退，不能只改状态。
-- [ ] **Step 3：更新交接文档。** 记录实际 HEAD/工作区核对方式、spike 结果和 M1 开工门禁；不要把 M1 标为已开始。
+- [x] **Step 1：在 ADR-0001 添加 spike 结果。** 记录 Testcontainers 1.21.4、ShedLock 6.10.0、MySQL/Redis 容器镜像实际版本、JBR/Maven 版本、本地命令、测试数、CI run URL、覆盖范围与限制。
+- [x] **Step 2：记录结论与回滚。** 结果通过，ADR 记录“本次 spike 通过，待技术负责人复核”；负责人复核前保留原状态，不冻结 M1 技术基线。
+- [x] **Step 3：更新交接文档。** 记录 spike 结果、CI 运行和 M1 开工门禁；M1 未标为已开始。
 - [ ] **Step 4：等待技术负责人复核。** 未获得复核结论前，不创建 M1 业务实现分支或修改业务契约。
 
 ## 复核清单
 
-- [ ] Testcontainers 容器测试、ShedLock 互斥测试、Jakarta 兼容和真实应用上下文每项均有验收步骤。
-- [ ] 冻结 DDL、现有 CI 与默认测试跳过行为未被误改。
-- [ ] 所有新增依赖有已确认版本、许可证和官方兼容性依据。
-- [ ] 本地命令与 CI 都明确启用 spike，结果要求 0 skips。
-- [ ] 技术负责人复核前，M1 技术基线仍未冻结。
+- [x] Testcontainers 容器测试、ShedLock 互斥测试、Jakarta 兼容和真实应用上下文每项均有验收步骤。
+- [x] 冻结 DDL、现有 CI 与默认测试跳过行为未被误改。
+- [x] 所有新增依赖有已确认版本、许可证和官方兼容性依据。
+- [x] 本地命令与 CI 都明确启用 spike，结果要求 0 skips。
+- [x] 技术负责人复核前，M1 技术基线仍未冻结。
 
 ## 官方依据
 

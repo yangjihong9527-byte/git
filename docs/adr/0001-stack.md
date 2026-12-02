@@ -41,7 +41,8 @@ $env:PATH = "$idea\jbr\bin;$env:PATH"
 
 - 结果：37 项通过，0 失败、0 错误、0 跳过。覆盖 Boot/Jakarta 启动、Flyway V1、MyBatis、Compose Redis/MySQL 集成、Testcontainers MySQL 8/Redis 7，以及 ShedLock JDBC 锁在并发调用时的互斥行为。
 - 结论：本次覆盖的 Spring Boot 3.3.13/JDK 17、ShedLock 6.10.0、Testcontainers 1.21.4 与 MySQL 8/Redis 7 组合通过本地 spike；未发现 Jakarta、应用上下文或锁互斥阻塞。状态保持“已接受（工程基线；M1 技术基线冻结待 W1 spike 评审）”，待技术负责人复核后再冻结 M1 技术基线。
-- 限制：本记录包含完整 spike 验收场景，但没有覆盖生产调度负载或长期运行。提交 `cdf549cb4c4f9c4308cbfdd235edc9e25e1b1919` 已推送；GitHub Actions 运行状态暂未能从当前连接读取，CI 链接待补。负责人复核前不得把 ADR 状态改为冻结。
+- CI：最终提交 `0bc8f5ea293dab5ccf8f574dc2f911b9a4e0c5be` 的 [GitHub Actions Maven CI](https://github.com/yangjihong9527-byte/git/actions/runs/46862237520) 成功。
+- 限制：本记录包含完整 spike 验收场景，但没有覆盖生产调度负载或长期运行。技术负责人复核前不得把 ADR 状态改为冻结。
 
 ## 备选方案
 
@@ -53,7 +54,7 @@ $env:PATH = "$idea\jbr\bin;$env:PATH"
 
 - 使用 `jakarta.*` API；模块间通过服务接口协作，交易域不得跨模块直接写表。
 - Spring Boot 版本由父 POM 统一管理；新增依赖仍需说明理由并通过技术评审。
-- 当前 M0 兼容性证据记录于本 ADR；完整 W1 spike 未完成前，不把 M1 技术基线判定为已冻结。
+- M0 与 W1 兼容性证据记录于本 ADR；W1 spike 未经技术负责人复核前，不把 M1 技术基线判定为已冻结。
 
 ## 回滚方式
 
