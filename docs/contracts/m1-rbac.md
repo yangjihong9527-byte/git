@@ -1,6 +1,6 @@
 # M1 RBAC 权限码与种子契约（草案）
 
-**状态**：草案（2026-12-02），待技术负责人评审。批准前不生成种子迁移、不写 RBAC 代码。
+**状态**：已冻结（2026-12-02，ADR-0010 按提议批准）。可据此生成 `V3` 迁移；本次未生成迁移、未写代码。
 **依据**：SRS V2.1 §2.1—2.4、§3.3、§9.1、§10.3；M1 规格 D5、D9、D12、D16；[`ddl-m1.md`](ddl-m1.md)、[ADR-0010](../adr/0010-m1-rbac-seed.md)。
 **用途**：批准后生成 `V3__m1_rbac_seed.sql`，作为 `@RequirePermission`、权限解析与角色管理的唯一授权来源。
 
@@ -175,10 +175,10 @@ V1 只有员工身份进入 `sys_role`；小程序用户不建员工角色，入
 - 改密接口路径与请求/响应 schema 尚未在 OpenAPI 定义。建议 `PUT /api/{store,admin}/auth/password`，请求含 `oldPassword`、`newPassword`；须在 M1-T1/T6 前补 OpenAPI 并评审。
 - 初始密码最低长度与复杂度：完整策略归 M9（D16）；M1 引导至少拒绝空值和少于 12 字符的值，是否保留由评审确认。
 
-## 待评审确认
+## 评审结论（2026-12-02 按提议批准）
 
-1. 权限码命名（尤其 `ORDER_PLACE_EXECUTE`、`*_MANAGE_EXECUTE`）是否符合团队习惯。
-2. 管理员不拥有履约操作权限，是否与 SRS §2.3 一致。
-3. V1 是否一次种入全量 36 个权限码，还是只种 M1 自有的 4 个（`SENSITIVE_VIEW`、`EMPLOYEE_MANAGE_EXECUTE`、`ROLE_MANAGE_EXECUTE`、`AUDIT_LOG_VIEW`）。
-4. 改密接口路径与首登拦截返回码。
-5. 引导密码最小长度是否保留。
+1. 权限码命名按本清单执行，包括 `ORDER_PLACE_EXECUTE` 与 `*_MANAGE_EXECUTE`。
+2. 管理员不拥有接单/交车/还车/换车/拒单权限，按 SRS §2.3 执行。
+3. V1 一次种入全量 36 个权限码，不从 M1 自有 4 个开始增量。
+4. 改密接口采用 `PUT /api/{store,admin}/auth/password`；首登未改密时除登录/刷新/登出/改密外返回 `40300`；OpenAPI 待补。
+5. 引导密码保留至少 12 字符的最低限制；完整密码策略仍归 M9。

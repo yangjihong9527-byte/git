@@ -5,6 +5,7 @@ info:
   description: >-
     按 SRS V2.1 第 9 章整理。路径、方法和少量示例字段有明确依据；
     标有 pending-schema 的操作缺少请求或响应字段定义，不得据此直接实现。
+    M1 员工/角色接口已按 ADR-0013 冻结；用户登录仍待 D1 外部资料。
 tags:
   - name: user
     description: 用户端
@@ -799,72 +800,186 @@ paths:
   /api/admin/employees:
     get:
       tags: [admin]
-      summary: 员工查询（CRUD）
+      summary: 员工分页查询
       operationId: listEmployees
-      x-contract-status: pending-schema
+      description: 只返回未软删员工；字段与分页语义见 docs/contracts/m1-admin-api.md。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: keyword
+          in: query
+          description: 匹配 username 或 realName。
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ENABLED, DISABLED] }
+        - name: storeId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: roleCode
+          in: query
+          schema: { type: string }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 员工分页
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeePageResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
     post:
       tags: [admin]
-      summary: 创建员工（CRUD）
+      summary: 创建员工
       operationId: createEmployee
-      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。响应不得包含密码哈希。
-      x-contract-status: pending-schema
+      description: 必须带 X-Request-Id；创建后首登强制改密；响应不含密码哈希。幂等语义见 docs/contracts/m1-admin-api.md。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeCreateRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 创建结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResult' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/employees/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EntityId'
+    get:
+      tags: [admin]
+      summary: 员工详情
+      operationId: getEmployee
+      x-contract-status: frozen
+      responses:
+        '200':
+          description: 员工详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
     put:
       tags: [admin]
-      summary: 更新员工（CRUD）
+      summary: 更新员工
       operationId: updateEmployee
-      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。响应不得包含密码哈希。
-      x-contract-status: pending-schema
+      description: 必须带 X-Request-Id 与 version；username/password 不可改；响应不含密码哈希。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeUpdateRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 更新结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
     delete:
       tags: [admin]
-      summary: 删除员工（CRUD）
+      summary: 软删员工
       operationId: deleteEmployee
-      description: 写操作需带 X-Request-Id；删除方式待补，幂等语义见 M1-D15。响应不得包含密码哈希。
-      x-contract-status: pending-schema
+      description: 必须带 X-Request-Id；软删并禁用，递增 token_version。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/admin/roles:
     get:
       tags: [admin]
-      summary: 角色查询（CRUD）
+      summary: 角色分页查询
       operationId: listRoles
-      x-contract-status: pending-schema
+      description: 只返回未软删角色；字段与分页语义见 docs/contracts/m1-admin-api.md。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: keyword
+          in: query
+          description: 匹配 roleCode 或 roleName。
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ENABLED, DISABLED] }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 角色分页
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RolePageResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
     post:
       tags: [admin]
-      summary: 创建角色（CRUD）
+      summary: 创建角色
       operationId: createRole
-      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。
-      x-contract-status: pending-schema
+      description: 必须带 X-Request-Id；内置角色不可通过本接口创建。幂等语义见 docs/contracts/m1-admin-api.md。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleCreateRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 创建结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleResult' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/roles/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EntityId'
+    get:
+      tags: [admin]
+      summary: 角色详情
+      operationId: getRole
+      x-contract-status: frozen
+      responses:
+        '200':
+          description: 角色详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
     put:
       tags: [admin]
-      summary: 更新角色（CRUD）
+      summary: 更新角色
       operationId: updateRole
-      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。
-      x-contract-status: pending-schema
+      description: 必须带 X-Request-Id 与 version；roleCode 不可改；内置角色不允许改权限。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleUpdateRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 更新结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
     delete:
       tags: [admin]
-      summary: 删除角色（CRUD）
+      summary: 软删角色
       operationId: deleteRole
-      description: 写操作需带 X-Request-Id；删除方式待补，幂等语义见 M1-D15。
-      x-contract-status: pending-schema
+      description: 必须带 X-Request-Id；内置角色、在用角色不可删。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
@@ -953,6 +1068,39 @@ components:
       description: SRS 使用的资源路径标识；具体格式待补。
       schema:
         type: string
+    EntityId:
+      name: id
+      in: path
+      required: true
+      description: 员工/角色自增主键。
+      schema:
+        type: integer
+        format: int64
+    Page:
+      name: page
+      in: query
+      description: 页码，从 1 开始。
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: 每页条数，最大 100。
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    XRequestId:
+      name: X-Request-Id
+      in: header
+      required: true
+      description: 写操作幂等键；同一逻辑操作重试必须复用。
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,64}$'
   responses:
     ResultResponse:
       description: 统一业务响应
@@ -1080,5 +1228,163 @@ components:
         paidAt: { type: string, description: yyyy-MM-dd HH:mm:ss }
     PageResult:
       type: object
-      description: SRS 9.1 提及分页 PageResult，但未定义字段；待补 schema。
+      description: SRS 9.1 提及分页 PageResult，但未定义通用字段；员工/角色使用各自的 Page schema。
       x-contract-status: pending-schema
+    Employee:
+      type: object
+      description: 员工详情；不返回密码哈希。
+      required: [id, username, realName, dataScope, roleCodes, status, mustChangePassword, createdAt, updatedAt, version]
+      properties:
+        id: { type: integer, format: int64 }
+        username:
+          type: string
+          minLength: 4
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_.-]+$'
+        realName: { type: string, minLength: 1, maxLength: 64 }
+        phone:
+          type: string
+          nullable: true
+          description: 默认掩码，如 138****5678；M1 不通过本接口返回明文。
+        dataScope: { type: string, enum: [SELF, STORE, CITY, ALL] }
+        storeId: { type: integer, format: int64, nullable: true }
+        cityCode: { type: string, nullable: true }
+        roleCodes:
+          type: array
+          minItems: 1
+          items: { type: string }
+        status: { type: string, enum: [ENABLED, DISABLED] }
+        mustChangePassword: { type: boolean }
+        lastLoginAt: { type: string, nullable: true, description: 'yyyy-MM-dd HH:mm:ss' }
+        createdAt: { type: string, description: 'yyyy-MM-dd HH:mm:ss' }
+        updatedAt: { type: string, description: 'yyyy-MM-dd HH:mm:ss' }
+        version: { type: integer }
+    EmployeeCreateRequest:
+      type: object
+      required: [username, password, realName, dataScope, roleCodes]
+      properties:
+        username:
+          type: string
+          minLength: 4
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_.-]+$'
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 8
+          maxLength: 72
+          description: 初始密码；bcrypt cost=12 哈希后存储，不落明文。
+        realName: { type: string, minLength: 1, maxLength: 64 }
+        phone: { type: string, nullable: true }
+        dataScope: { type: string, enum: [SELF, STORE, CITY, ALL] }
+        storeId: { type: integer, format: int64, nullable: true }
+        cityCode: { type: string, nullable: true }
+        roleCodes:
+          type: array
+          minItems: 1
+          items: { type: string }
+        status: { type: string, enum: [ENABLED, DISABLED], default: ENABLED }
+    EmployeeUpdateRequest:
+      type: object
+      required: [realName, dataScope, roleCodes, version]
+      properties:
+        realName: { type: string, minLength: 1, maxLength: 64 }
+        phone: { type: string, nullable: true }
+        dataScope: { type: string, enum: [SELF, STORE, CITY, ALL] }
+        storeId: { type: integer, format: int64, nullable: true }
+        cityCode: { type: string, nullable: true }
+        roleCodes:
+          type: array
+          minItems: 1
+          items: { type: string }
+        status: { type: string, enum: [ENABLED, DISABLED] }
+        version: { type: integer }
+    EmployeePage:
+      type: object
+      required: [list, total, page, pageSize]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/Employee' }
+        total: { type: integer, format: int64 }
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+    EmployeeResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Employee' }
+    EmployeePageResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/EmployeePage' }
+    Role:
+      type: object
+      description: 角色详情。
+      required: [id, roleCode, roleName, builtIn, permissionCodes, status, createdAt, updatedAt, version]
+      properties:
+        id: { type: integer, format: int64 }
+        roleCode:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{2,31}$'
+        roleName: { type: string, minLength: 1, maxLength: 64 }
+        description: { type: string, nullable: true, maxLength: 255 }
+        builtIn: { type: boolean }
+        permissionCodes:
+          type: array
+          minItems: 1
+          items: { type: string }
+        status: { type: string, enum: [ENABLED, DISABLED] }
+        createdAt: { type: string, description: 'yyyy-MM-dd HH:mm:ss' }
+        updatedAt: { type: string, description: 'yyyy-MM-dd HH:mm:ss' }
+        version: { type: integer }
+    RoleCreateRequest:
+      type: object
+      required: [roleCode, roleName, permissionCodes]
+      properties:
+        roleCode:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{2,31}$'
+        roleName: { type: string, minLength: 1, maxLength: 64 }
+        description: { type: string, maxLength: 255 }
+        permissionCodes:
+          type: array
+          minItems: 1
+          items: { type: string }
+    RoleUpdateRequest:
+      type: object
+      required: [roleName, permissionCodes, version]
+      properties:
+        roleName: { type: string, minLength: 1, maxLength: 64 }
+        description: { type: string, maxLength: 255 }
+        permissionCodes:
+          type: array
+          minItems: 1
+          items: { type: string }
+        version: { type: integer }
+    RolePage:
+      type: object
+      required: [list, total, page, pageSize]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+        total: { type: integer, format: int64 }
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+    RoleResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Role' }
+    RolePageResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/RolePage' }

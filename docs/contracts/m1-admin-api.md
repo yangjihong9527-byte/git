@@ -1,6 +1,6 @@
 # M1 员工与角色接口契约（草案，D10/D15）
 
-**状态**：草案（2026-12-02），待技术负责人评审。批准前 OpenAPI 保持 `pending-schema`，不生成客户端。
+**状态**：已冻结（2026-12-02，ADR-0013 按提议批准）。OpenAPI 员工/角色部分已同步冻结；M1 实现暂未开始。
 **依据**：SRS V2.1 §2.3、§9.1、§9.4、§9.5；M1 规格 D5、D9、D10、D15；[`m1-rbac.md`](m1-rbac.md)、[`ddl-m1.md`](ddl-m1.md)、[ADR-0013](../adr/0013-m1-admin-api-idempotency.md)。
 **用途**：冻结 `/api/admin/employees`、`/api/admin/roles` 的请求/响应、错误、分页与幂等语义，供 M1-T6 实现。
 
@@ -244,12 +244,12 @@
 - `dataScope=STORE` 缺 `storeId`、`CITY` 启用前请求 → `40001`。
 - 分页边界：`pageSize>100` 被截断或 `40001`（须评审确认）。
 
-## 七、待评审确认
+## 七、评审结论（2026-12-02 按提议批准）
 
-1. OpenAPI 的 `PUT`/`DELETE` 是否改为 `/{id}` 路径。
-2. 员工创建是否统一 `mustChangePassword=1`（当前建议是）。
-3. 内置角色的 `roleName`/`description` 是否允许修改。
-4. 角色变更后 `data_scope` 以角色并集为准还是拒绝不一致请求。
-5. 幂等 TTL 24 小时、Redis fail-closed 是否符合可用性要求。
-6. `40400` 的 HTTP 映射仍待 errors.md 确认。
-7. 是否需要 `GET /api/admin/permissions` 供角色表单选择权限码；SRS 9.2 未列该接口，新增须评审。
+1. `PUT`/`DELETE` 统一改为 `/{id}` 路径，OpenAPI 已同步冻结。
+2. 管理员创建的员工统一 `mustChangePassword=1`。
+3. 内置角色的 `roleName`/`description` 允许修改，`permissionCodes` 不允许修改。
+4. 角色变更后 `data_scope` 以角色并集为准并回写员工行。
+5. 幂等 TTL 24 小时、Redis 故障 fail-closed 按本契约执行。
+6. `40400` 固定映射 HTTP 404；`errors.md` 已同步。
+7. V1 不新增 `GET /api/admin/permissions`；角色表单使用已冻结的权限码目录，后续如需查询接口另立 ADR。

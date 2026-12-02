@@ -1,8 +1,8 @@
 # ADR-0009 M1 认证依赖：JWT 库与密码哈希
 
 - 日期：2026-12-02
-- 状态：提议
-- 决策人：待技术负责人批准
+- 状态：已接受（2026-12-02 按提议批准）
+- 决策人：项目负责人（2026-12-02 批准）
 
 ## 背景
 
@@ -77,7 +77,7 @@ VIBE 6.2 要求新增依赖同时满足：现有依赖无法满足、版本明�
 
 备选：`at.favre.lib:bcrypt` 0.10.2，Apache-2.0（批准前以 POM 复核），零必需依赖。代价是新增一个 2023 年后未再发布的第三方库，且需自行封装 `BCrypt.withDefaults().hashToString(12, chars)`。
 
-## 落地方式（批准后）
+## 落地方式（已批准，待实现）
 
 1. 只改 `backend/rc-server/pom.xml`，不新增 Maven 子模块，不改父 POM 的 Boot 版本。
 2. 执行 `mvn dependency:tree`，确认：
@@ -109,5 +109,5 @@ VIBE 6.2 要求新增依赖同时满足：现有依赖无法满足、版本明�
 ## 验证记录
 
 - 2026-12-02：通过 Maven Central 元数据/POM 核实版本与许可证；通过 OSV 查询上述精确版本，均无已知漏洞。
-- 未修改 POM，未执行 `mvn dependency:tree`；以上须在批准后的实现 PR 中补做。
+- 未修改 POM，未执行 `mvn dependency:tree`；以上须在实现 PR 中补做。
 - `at.favre.lib:bcrypt` 的许可证仍需在批准前从其 POM 或 jar 内 LICENSE 复核。
