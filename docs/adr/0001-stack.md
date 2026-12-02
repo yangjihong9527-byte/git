@@ -1,7 +1,7 @@
 # ADR-0001 技术栈：Boot 3.3 + JDK17 + 无 MQ
 
 - 日期：2026-11-30
-- 状态：已接受（工程基线；M1 技术基线冻结待 W1 spike 评审）
+- 状态：已冻结（技术负责人 2026-12-02 复核通过；M1 技术基线）
 - 决策人：技术负责人（SRS D6 已确认，姓名未记录）
 
 ## 背景
@@ -40,9 +40,18 @@ $env:PATH = "$idea\jbr\bin;$env:PATH"
 ```
 
 - 结果：37 项通过，0 失败、0 错误、0 跳过。覆盖 Boot/Jakarta 启动、Flyway V1、MyBatis、Compose Redis/MySQL 集成、Testcontainers MySQL 8/Redis 7，以及 ShedLock JDBC 锁在并发调用时的互斥行为。
-- 结论：本次覆盖的 Spring Boot 3.3.13/JDK 17、ShedLock 6.10.0、Testcontainers 1.21.4 与 MySQL 8/Redis 7 组合通过本地 spike；未发现 Jakarta、应用上下文或锁互斥阻塞。状态保持“已接受（工程基线；M1 技术基线冻结待 W1 spike 评审）”，待技术负责人复核后再冻结 M1 技术基线。
+- 结论：本次覆盖的 Spring Boot 3.3.13/JDK 17、ShedLock 6.10.0、Testcontainers 1.21.4 与 MySQL 8/Redis 7 组合通过本地 spike；未发现 Jakarta、应用上下文或锁互斥阻塞。技术负责人已于 2026-12-02 复核通过，复核结论见下节。
 - CI：最终提交 `0bc8f5ea293dab5ccf8f574dc2f911b9a4e0c5be` 的 [GitHub Actions Maven CI](https://github.com/yangjihong9527-byte/git/actions/runs/46862237520) 成功。
-- 限制：本记录包含完整 spike 验收场景，但没有覆盖生产调度负载或长期运行。技术负责人复核前不得把 ADR 状态改为冻结。
+- 限制：本记录包含完整 spike 验收场景，但没有覆盖生产调度负载、长期运行或真实嵌入式 Tomcat 启动（spike 使用 MOCK web 环境）。以上限制列为观察项，不构成本次冻结的阻塞项。
+
+## 技术负责人复核（2026-12-02）
+
+- 结论：有条件通过。继续采用 Boot 3.3.13 组合作为 M1 技术基线并冻结；不启用回退到 2.7.18 的路径。
+- 复核依据：核对 spike 测试源码，确认互斥断言在“锁失效”和“锁永远跳过”两个失败方向下都会变红，不存在假绿；依赖版本、CI 开关、提交状态与验证记录一致。
+- 条件 1（生命周期）：Boot 3.3 已过 OSS 支持期，MySQL 8.0 已过 Oracle 支持窗口。接受暂不升级并冻结 M1，但进入生产前必须完成升级评估（受支持的 Boot 版本、MySQL 8.4 LTS），届时更新本 ADR。
+- 条件 2（生产接线）：当前仅引入 ShedLock 生产依赖，主代码尚无 `LockProvider`、`@EnableSchedulerLock`、`@EnableScheduling`。第一个引入定时任务的模块必须补齐生产锁配置，并由启动测试断言 `LockProvider` Bean 存在；在此之前不得直接使用 `@SchedulerLock`，否则锁会静默失效。
+- 非阻塞改进项：固定容器镜像精确版本或 digest；CI 与复现命令统一 `-Duser.timezone=UTC`；将 spike 测试任务 Bean 改为 `@TestConfiguration` 内注册，减少对其他测试上下文的污染。
+- 复核人：技术负责人（姓名未记录）。
 
 ## 备选方案
 
@@ -54,7 +63,7 @@ $env:PATH = "$idea\jbr\bin;$env:PATH"
 
 - 使用 `jakarta.*` API；模块间通过服务接口协作，交易域不得跨模块直接写表。
 - Spring Boot 版本由父 POM 统一管理；新增依赖仍需说明理由并通过技术评审。
-- M0 与 W1 兼容性证据记录于本 ADR；W1 spike 未经技术负责人复核前，不把 M1 技术基线判定为已冻结。
+- M0 与 W1 兼容性证据记录于本 ADR；W1 spike 已由技术负责人于 2026-12-02 复核通过，M1 技术基线已冻结。
 
 ## 回滚方式
 
