@@ -71,13 +71,13 @@
 | 模块 | 目标 | 依赖 | 主要产出 | 周次 | 关键 AC |
 | --- | --- | --- | --- | --- | --- |
 | M0 工程底座 | 能跑、能测、能迁移、能出文档 | — | 多模块骨架、Flyway、Compose、CI、OpenAPI、黄金样板 | W1 | 构建/健康检查 |
-| M1 身份与权限 | 登录、RBAC、数据范围、审计 | M0 | 用户/员工登录、`@RequirePermission`、字段脱敏、操作日志 | W2 | AC-22/24/25 |
+| M1 身份与权限 | 登录、RBAC、数据范围、审计 | M0 | 用户/员工登录、`@RequirePermission`、字段脱敏、操作日志 | W2 | 认证/授权原语验证 |
 | M2 主数据 | 门店/车型/车辆/价格 | M0/M1 | 资产 CRUD、60 天价格、押金上限校验 | W2—3 | 资产/价格用例 |
 | M3 库存与报价 | 不超卖、报价可复算 | M2 | 日库存、预占、档期、报价、重建、并发 | W4—5 | AC-01—07/16 |
-| M4 交易 | 下单、支付、取消闭环 | M3/M1/M6a | 订单、支付单、回调、超时、取消、订单查询 | W6—7 | AC-08—11/16 |
+| M4 交易 | 下单、支付、取消闭环 | M3/M1/M6a | 订单、支付单、回调、超时、取消、订单查询 | W6—7 | AC-08—11/16/24 |
 | M5 履约 | 接单绑车、验车、取还车 | M2/M3/M4 | 接单/拒单/换车、交车/还车验车、看板 | W8—9 | AC-03/06/12—15/19 |
-| M6 资金 | 结算、押金、退款、对账 | M5（结算）/M4（支付只读） | 押金收单（W6）、结算单、押金流水、退款重试、补缴、日结（W10） | W6/W10 | AC-17—21/27/28 |
-| M7 后台与风控 | 运营、审核、审批、审计 | M1/M4/M6 | 订单查询、实名审核、退款/扣款审批、参数、报表 | W11 | AC-22—25 |
+| M6 资金 | 结算、押金、退款、对账 | M5（结算）/M4（支付只读） | 押金收单（W6）、结算单、押金流水、退款重试、补缴、日结（W10） | W6/W10 | AC-17—23/27/28 |
+| M7 后台与风控 | 运营、审核、审批、审计 | M1/M4/M6 | 订单查询、实名审核、退款/扣款审批、参数、报表 | W11 | AC-25/26 |
 | M8 通知与任务 | 异步可靠、消息可达 | M1/M4/M5 | WebSocket、站内信、delay_task、outbox、定时任务 | W6 起贯穿 | AC-13/15/28 |
 | M9 硬化与上线 | 能扛、能恢复、能回滚 | 全部 | 压测、安全、备份、值班手册、UAT、上线 | W12 | AC-30 |
 
@@ -136,13 +136,13 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M9
 
 | 模块 | 拥有/可写表 | 只读/通过服务调用 |
 | --- | --- | --- |
-| M1 | `user`、`sys_employee/role/permission/...`、`operation_log` | — |
+| M1 | `user`、`sys_employee/role/permission/...`、`operation_log` | `user_realname`、`user_license`（仅经 M7 服务/授权接口） |
 | M2 | `store`、`car_model`、`car`、`car_model_day_price`、`holiday_calendar` | — |
 | M3 | `car_model_day_stock`、`stock_reservation`、`stock_reservation_day`、`car_availability`、`quote_snapshot` | `car`、`store`、价格 |
 | M4 | `rc_order`、`order_driver`、`order_fee_item`、`payment_order`、`payment_allocation` | 库存（M3）、押金收单（M6a）、通知（M8） |
 | M5 | `inspection_order`、`inspection_item` | 订单状态（M4）、车辆状态（M2）、档期（M3）、结算（M6b） |
 | M6 | `settlement_order`、`deposit_order`、`deposit_ledger`、`deposit_deduction`、`refund_order`、`violation_record`、`reconciliation_daily` | 订单（M4）、支付（M4） |
-| M7 | 无自有交易表；`sys_config` 可写 | 全部通过服务/查询 |
+| M7 | `user_realname`、`user_license`、`sys_config` | 其他业务数据通过服务/查询 |
 | M8 | `notification`、`delay_task`、`outbox_event` | 业务事件 |
 | M9 | — | 全部 |
 
@@ -207,7 +207,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M9
 
 **依赖**：M0。**规则来源**：SRS 2.1—2.4、8.4、9.1。
 
-**数据**：`user`、`sys_employee`、`sys_role`、`sys_permission`、`sys_role_permission`、`sys_employee_role`、`operation_log`。
+**数据**：`user`、`sys_employee`、`sys_role`、`sys_permission`、`sys_role_permission`、`sys_employee_role`、`operation_log`。`user_realname`、`user_license` 归 M7；M1 提供脱敏、授权与审计原语，不实现实名/驾照业务。
 
 **接口**：`/api/user/auth/*`、`/api/store/auth/login`、`/api/admin/auth/login`、`/api/admin/employees`、`/api/admin/roles`。
 
@@ -215,12 +215,12 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M9
 
 | ID | 任务 | 产出 | 验收 |
 | --- | --- | --- | --- |
-| M1-T1 | 用户/员工表 + 登录 | 微信 code 登录、员工账号密码 | 登录成功/失败/禁用 |
-| M1-T2 | JWT 拦截器 | claim：uid/role/storeId/cityCode | 401/403 用例 |
-| M1-T3 | RBAC | 角色-权限表、`@RequirePermission` | 无权限 403 |
-| M1-T4 | 数据范围 | 门店/城市 SQL 拦截 | AC-24 跨店 403 |
-| M1-T5 | 敏感字段 | 脱敏 + `SENSITIVE_VIEW` + 审计 | AC-25 |
-| M1-T6 | 员工/角色管理 | 后台 CRUD + 审计 | 双人复核前置校验 |
+| M1-T1 | 用户/员工表 + 登录 | 微信 code 登录、员工账号密码、刷新/登出 | 登录成功/失败/禁用、刷新与撤销 |
+| M1-T2 | JWT 身份过滤 | claim：uid/entryType/storeId/cityCode；角色不作为最终授权依据 | 入口隔离、过期与禁用即时生效 |
+| M1-T3 | RBAC | 角色-权限表、`@RequirePermission`、权限并集 | 无权限 403；员工/角色变更后缓存失效 |
+| M1-T4 | 数据范围 | Mapper 显式 scope 参数与测试；CITY 预留 | 代表性跨范围拒绝用例；AC-24 端到端归 M4 |
+| M1-T5 | 敏感字段 | 脱敏 + `SENSITIVE_VIEW` + 必填原因 + 同步审计 | 合成数据验证授权、脱敏与审计；AC-25 归 M7 |
+| M1-T6 | 员工/角色管理 | 分页 CRUD、禁用/软删、错误码、审计；不得返回密码哈希 | 契约冻结、`X-Request-Id` 幂等决策完成 |
 
 **前端**：F1 登录、角色菜单、字段脱敏展示。
 **DoD**：所有后台接口都有权限注解；越权用例进 CI。
@@ -367,9 +367,9 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M9
 
 | ID | 任务 | 产出 | 验收 |
 | --- | --- | --- | --- |
-| M7-T1 | 后台订单查询/强取消 | 多条件、原因、审计 | AC-22 前置 |
-| M7-T2 | 实名审核 | 队列、通过/驳回、SLA | AC-25/26 |
-| M7-T3 | 退款/扣款审批 | 申请/审批/执行三段 | AC-22/23 |
+| M7-T1 | 后台订单查询/强取消 | 多条件、原因、审计 | 依赖 M4 订单查询与授权原语 |
+| M7-T2 | 实名审核 | `user_realname`、`user_license`；队列、通过/驳回、SLA | AC-25/26；AC-25 使用合成数据验证明文授权与审计 |
+| M7-T3 | 退款/扣款审批 | 申请/审批/执行三段，与 M6 协作 | AC-22/23 归 M6；同人操作拒绝 |
 | M7-T4 | 审计查询 | 操作人/前后值/IP | 关键操作可查 |
 | M7-T5 | 参数配置 | 押金/费率/提醒时点 | 变更审计 |
 | M7-T6 | 基础报表 | 订单/押金/出租率 | 口径见 SRS 13.1 |
@@ -412,7 +412,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M9
 | ID | 任务 | 产出 | 验收 |
 | --- | --- | --- | --- |
 | M9-T1 | 压测 | 50 TPS 下单/300 QPS 查询 | AC-30；报告可复现 |
-| M9-T2 | 安全 | 越权/脱敏/重放/限流 | AC-22—25 |
+| M9-T2 | 安全 | 越权/脱敏/防重放/限流、密码复杂度与重置策略 | 覆盖 AC-22—25 的安全回归；密码策略落入 M9 |
 | M9-T3 | 故障演练 | 单实例宕机、Redis 故障、退款失败 | 降级可用 |
 | M9-T4 | 备份恢复 | 全备+binlog 恢复 | RTO/RPO 达标 |
 | M9-T5 | UAT | 3 门店、20 笔真实单 | 无卡点 |
@@ -606,13 +606,13 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M9
 | 模块 | 关键 AC | 主要命令/证据 |
 | --- | --- | --- |
 | M0 | 构建/健康 | `mvn verify`、`/actuator/health` |
-| M1 | AC-22/24/25 | 权限集成测试、审计日志样例 |
+| M1 | 认证/授权原语 | 代表性受保护资源、合成数据、审计日志样例 |
 | M2 | 资产/价格 | 迁移+种子、价格日历查询 |
 | M3 | AC-01—07/16 | 并发测试、报价算例、Redis 清空 |
-| M4 | AC-08—11/16 | 回调重复、超时竞态、取消边界 |
+| M4 | AC-08—11/16/24 | 回调重复、超时竞态、取消边界、跨店订单范围 |
 | M5 | AC-03/06/12—15/19 | 绑车冲突、验车必填、还车结算 |
-| M6 | AC-17—21/27/28 | 押金台账、退款重试、日结 |
-| M7 | AC-22—25 | 双人复核、跨店 403、敏感审计 |
+| M6 | AC-17—23/27/28 | 押金台账、退款重试、日结、退款权限与双人复核 |
+| M7 | AC-25/26 | 实名审核、敏感字段授权与审计 |
 | M8 | AC-13/15/28 | 双实例任务、WS 重连、通知 |
 | M9 | AC-30 | 压测报告、故障演练、UAT |
 

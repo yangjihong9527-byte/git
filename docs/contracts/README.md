@@ -8,6 +8,8 @@
 | `state.md` | SRS 已定义的状态取值、转换和守卫 | 按 SRS 汇总；未定义转换不推断 |
 | `errors.md` | SRS 错误码与 HTTP 映射 | 错误码已汇总；标 `*` 的 HTTP 映射待确认 |
 | `ddl-v1-baseline.md` | `store`、`sys_config` 基线表结构 | 已冻结（ADR-0005）；`V1__baseline.sql` 的唯一依据 |
+| `ddl-m1.md` | M1 身份、RBAC 与审计七表结构 | 草案（ADR-0008 提议）；批准后才生成 `V2` |
+| `m1-rbac.md` | 权限码目录、角色映射、种子与首个管理员 | 草案（ADR-0010 提议）；批准后才生成 `V3` |
 
 ## OpenAPI 文档
 

@@ -28,6 +28,27 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/auth/refresh:
+    post:
+      tags: [user]
+      summary: 刷新用户令牌
+      operationId: refreshUserToken
+      description: 刷新令牌通过请求体传递，不放入 URL；请求/响应 schema 待 M1-D2 定稿。
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/user/auth/logout:
+    post:
+      tags: [user]
+      summary: 用户登出
+      operationId: logoutUser
+      description: 撤销令牌；请求 schema 待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
   /api/user/auth/phone:
     post:
       tags: [user]
@@ -316,6 +337,27 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/auth/refresh:
+    post:
+      tags: [store]
+      summary: 刷新门店员工令牌
+      operationId: refreshStoreToken
+      description: 刷新令牌通过请求体传递，不放入 URL；请求/响应 schema 待 M1-D2 定稿。
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/auth/logout:
+    post:
+      tags: [store]
+      summary: 门店员工登出
+      operationId: logoutStore
+      description: 撤销令牌；请求 schema 待补。
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
   /api/store/orders/incoming:
     get:
       tags: [store]
@@ -473,6 +515,27 @@ paths:
       summary: 后台员工登录
       operationId: adminLogin
       security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/auth/refresh:
+    post:
+      tags: [admin]
+      summary: 刷新后台员工令牌
+      operationId: refreshAdminToken
+      description: 刷新令牌通过请求体传递，不放入 URL；请求/响应 schema 待 M1-D2 定稿。
+      security: []
+      x-contract-status: pending-schema
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/auth/logout:
+    post:
+      tags: [admin]
+      summary: 后台员工登出
+      operationId: logoutAdmin
+      description: 撤销令牌；请求 schema 待补。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -746,7 +809,7 @@ paths:
       tags: [admin]
       summary: 创建员工（CRUD）
       operationId: createEmployee
-      description: 写操作需带 X-Request-Id；字段待补。
+      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。响应不得包含密码哈希。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -755,7 +818,7 @@ paths:
       tags: [admin]
       summary: 更新员工（CRUD）
       operationId: updateEmployee
-      description: 写操作需带 X-Request-Id；字段待补。
+      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。响应不得包含密码哈希。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -764,7 +827,7 @@ paths:
       tags: [admin]
       summary: 删除员工（CRUD）
       operationId: deleteEmployee
-      description: 写操作需带 X-Request-Id；删除方式待补。
+      description: 写操作需带 X-Request-Id；删除方式待补，幂等语义见 M1-D15。响应不得包含密码哈希。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -782,7 +845,7 @@ paths:
       tags: [admin]
       summary: 创建角色（CRUD）
       operationId: createRole
-      description: 写操作需带 X-Request-Id；字段待补。
+      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -791,7 +854,7 @@ paths:
       tags: [admin]
       summary: 更新角色（CRUD）
       operationId: updateRole
-      description: 写操作需带 X-Request-Id；字段待补。
+      description: 写操作需带 X-Request-Id；字段待补，幂等语义见 M1-D15。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -800,7 +863,7 @@ paths:
       tags: [admin]
       summary: 删除角色（CRUD）
       operationId: deleteRole
-      description: 写操作需带 X-Request-Id；删除方式待补。
+      description: 写操作需带 X-Request-Id；删除方式待补，幂等语义见 M1-D15。
       x-contract-status: pending-schema
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
@@ -869,8 +932,9 @@ paths:
       tags: [common]
       summary: 指标
       operationId: getMetrics
-      description: SRS 标注为内网接口；网络边界及响应格式待补。
+      description: 仅限内网并由入口层 ACL 保护；无法保证网络隔离时移出免认证白名单并要求内部认证。响应格式待补。
       security: []
+      x-internal: true
       x-contract-status: pending-schema
       responses:
         '200': { description: 指标格式待补 }
