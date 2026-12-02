@@ -16,7 +16,7 @@ public class ShedLockSpikeJob {
     private final CountDownLatch firstEntry = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);
 
-    @Scheduled(cron = "0 0 0 1 1 *")
+    @Scheduled(cron = "-")
     @SchedulerLock(name = "w1-compatibility-spike", lockAtMostFor = "PT30S")
     public void run() {
         executions.incrementAndGet();

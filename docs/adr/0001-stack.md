@@ -19,9 +19,10 @@
 
 ## Boot 3.3 兼容性验证记录
 
-- 日期：2026-12-01
-- 环境：Spring Boot 3.3.13、IntelliJ JBR 17.0.8、IntelliJ Maven 3.9.2；`-Duser.timezone=UTC`。
-- 前置：Docker Compose 的 MySQL/Redis 服务须为 healthy；仓库根目录存在本地 `.env`（从 `.env.example` 复制并设置本地密码），且其变量已加载到当前 PowerShell 进程（`.env` 不提交）；`$idea` 指向安装 IntelliJ IDEA 的目录；设置 `RC_M0_IT_ENABLED=true` 启用两项真实服务集成测试。
+- 日期：2026-12-02
+- 环境：Spring Boot 3.3.13、IntelliJ JBR 17.0.8、IntelliJ Maven 3.9.2、Docker Desktop 29.10.1；`-Duser.timezone=UTC`。依赖版本：ShedLock 6.10.0、Testcontainers 1.21.4。
+- 容器：Testcontainers 实际启动 `mysql:8.0`（镜像摘要 `sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b`）与 `redis:7`（解析为 `redis:7.4-alpine`）。
+- 前置：Docker Compose 的 MySQL/Redis 服务须为 healthy；仓库根目录存在本地 `.env`（从 `.env.example` 复制并设置本地密码），且其变量已加载到当前 PowerShell 进程（`.env` 不提交）；`$idea` 指向安装 IntelliJ IDEA 的目录；设置 `RC_M0_IT_ENABLED=true` 和 `RC_W1_SPIKE_ENABLED=true`。
 - 复现命令（PowerShell）：
 
 ```powershell
@@ -31,15 +32,16 @@ Get-Content .env | ForEach-Object {
     }
 }
 $env:RC_M0_IT_ENABLED = 'true'
+$env:RC_W1_SPIKE_ENABLED = 'true'
 $idea = 'D:\code-p\java\IntelliJ IDEA Community Edition 2023.2.1'
 $env:JAVA_HOME = "$idea\jbr"
 $env:PATH = "$idea\jbr\bin;$env:PATH"
-& "$idea\plugins\maven\lib\maven3\bin\mvn.cmd" -B -f backend/pom.xml '-Duser.timezone=UTC' test
+& "$idea\plugins\maven\lib\maven3\bin\mvn.cmd" -B -f backend/pom.xml '-Duser.timezone=UTC' verify
 ```
 
-- 结果：截至 M0-T8 前，31 项通过，0 失败、0 错误、0 跳过。覆盖 Spring 上下文启动、Flyway V1 迁移、MyBatis 查询、Redis 读写及 Web/OpenAPI 测试；M0-T8 后续验证以 M0 模块卡记录为准。
-- 结论：当前 M0 工程及已接入依赖可在 Boot 3.3.13/JDK 17 下编译并运行测试；在本次已覆盖范围内没有发现 Jakarta 迁移阻塞。
-- 限制：本记录是当前工程的兼容性证据，不等同于 SRS D6 要求的完整 W1 两天 spike。ShedLock、Testcontainers 等 M1 相关依赖与场景尚未在该验证中覆盖；M1 技术基线仍须待完整 spike 与负责人评审后冻结。
+- 结果：37 项通过，0 失败、0 错误、0 跳过。覆盖 Boot/Jakarta 启动、Flyway V1、MyBatis、Compose Redis/MySQL 集成、Testcontainers MySQL 8/Redis 7，以及 ShedLock JDBC 锁在并发调用时的互斥行为。
+- 结论：本次覆盖的 Spring Boot 3.3.13/JDK 17、ShedLock 6.10.0、Testcontainers 1.21.4 与 MySQL 8/Redis 7 组合通过本地 spike；未发现 Jakarta、应用上下文或锁互斥阻塞。状态保持“已接受（工程基线；M1 技术基线冻结待 W1 spike 评审）”，待技术负责人复核后再冻结 M1 技术基线。
+- 限制：本记录包含完整 spike 验收场景，但没有覆盖生产调度负载或长期运行。提交 `cdf549cb4c4f9c4308cbfdd235edc9e25e1b1919` 已推送；GitHub Actions 运行状态暂未能从当前连接读取，CI 链接待补。负责人复核前不得把 ADR 状态改为冻结。
 
 ## 备选方案
 
