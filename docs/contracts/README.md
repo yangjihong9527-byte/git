@@ -10,6 +10,10 @@
 | `ddl-v1-baseline.md` | `store`、`sys_config` 基线表结构 | 已冻结（ADR-0005）；`V1__baseline.sql` 的唯一依据 |
 | `ddl-m1.md` | M1 身份、RBAC 与审计七表结构 | 草案（ADR-0008 提议）；批准后才生成 `V2` |
 | `m1-rbac.md` | 权限码目录、角色映射、种子与首个管理员 | 草案（ADR-0010 提议）；批准后才生成 `V3` |
+| `wechat-login.md` | D1 微信登录契约、错误映射与外部资料清单 | 草案（ADR-0011 提议）；外部资料未到位，D1 未关闭 |
+| `audit.md` | M1 审计范围、事务、脱敏与 IP 规则 | 草案（ADR-0012 提议） |
+| `m1-admin-api.md` | 员工/角色接口、字段、分页与 `X-Request-Id` 幂等 | 草案（ADR-0013 提议） |
+| `m1-auth-runtime.md` | 登录防爆破阈值与 metrics 内网边界 | 草案（ADR-0014 提议） |
 
 ## OpenAPI 文档
 
