@@ -109,5 +109,5 @@ VIBE 6.2 要求新增依赖同时满足：现有依赖无法满足、版本明�
 ## 验证记录
 
 - 2026-12-02：通过 Maven Central 元数据/POM 核实版本与许可证；通过 OSV 查询上述精确版本，均无已知漏洞。
-- 未修改 POM，未执行 `mvn dependency:tree`；以上须在实现 PR 中补做。
+- 2026-12-06：`rc-server` 已按决策加入 3 个 jjwt 坐标与 `spring-security-crypto`；crypto 版本由 Boot 3.3.13 BOM 管理。使用 IDEA 内置 Maven 3.9.2、JBR 17 运行 `mvn -B -f backend/pom.xml -pl rc-server -am dependency:tree -Dincludes=io.jsonwebtoken:*,org.springframework.security:* -DoutputType=text`，`BUILD SUCCESS`。依赖树仅列出 `jjwt-api/impl/jackson:0.13.0` 和 `spring-security-crypto:6.3.10`，没有 `spring-security-web/config/core`。
 - `at.favre.lib:bcrypt` 的许可证仍需在批准前从其 POM 或 jar 内 LICENSE 复核。
