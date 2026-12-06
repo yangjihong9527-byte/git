@@ -1,6 +1,7 @@
 package com.yunchi.rc.auth;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.testcontainers.containers.MySQLContainer;
@@ -23,6 +24,7 @@ class M1SchemaMigrationTest {
             Flyway flyway = Flyway.configure()
                     .dataSource(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword())
                     .locations("classpath:db/migration")
+                    .target(MigrationVersion.fromVersion("2"))
                     .load();
 
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
