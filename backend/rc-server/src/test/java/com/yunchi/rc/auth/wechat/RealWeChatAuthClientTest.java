@@ -44,6 +44,8 @@ class RealWeChatAuthClientTest {
         assertCode("{\"errcode\":45011}", WeChatUpstreamException.class);
         assertCode("{\"errcode\":-1}", WeChatUpstreamException.class);
         assertCode("{\"errcode\":45009}", WeChatUpstreamException.class);
+        assertCode("{\"errcode\":12345}", WeChatUpstreamException.class);
+        assertCode("{\"errcode\":\"unknown\"}", WeChatUpstreamException.class);
         assertCode("{\"errcode\":0}", WeChatUpstreamException.class);
         assertCode("not-json", WeChatUpstreamException.class);
     }
@@ -89,6 +91,28 @@ class RealWeChatAuthClientTest {
         assertThatThrownBy(() -> timeoutClient.exchangeCode("code"))
                 .isInstanceOf(WeChatUpstreamException.class);
         assertThat(timeouts).hasValue(1);
+    }
+
+    @Test
+    void rejectsResponseAfterThreeSecondBudget() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(once(), requestTo("https://api.weixin.qq.com/sns/jscode2session?appid=app&secret=secret&js_code=code&grant_type=authorization_code"))
+                .andRespond(withSuccess("{\"openid\":\"late-user\"}", MediaType.APPLICATION_JSON));
+        var client = new RealWeChatAuthClient("app", "secret", timeout -> {
+            try {
+                Thread.sleep(5_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new WeChatUpstreamException();
+            }
+            return builder.build();
+        });
+
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> client.exchangeCode("code"))
+                .isInstanceOf(WeChatUpstreamException.class);
+        assertThat((System.nanoTime() - started) / 1_000_000).isLessThan(4_000L);
     }
 
     private static void assertCode(String body, Class<? extends Throwable> expected) {

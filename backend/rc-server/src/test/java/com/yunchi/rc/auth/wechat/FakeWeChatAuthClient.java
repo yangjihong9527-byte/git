@@ -1,5 +1,10 @@
 package com.yunchi.rc.auth.wechat;
 
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+@Component
+@Profile("test")
 public final class FakeWeChatAuthClient implements WeChatAuthClient {
     @Override
     public WeChatSession exchangeCode(String jsCode) {

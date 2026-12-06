@@ -15,6 +15,14 @@ import java.net.ConnectException;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 
 public final class RealWeChatAuthClient implements WeChatAuthClient {
@@ -22,6 +30,12 @@ public final class RealWeChatAuthClient implements WeChatAuthClient {
     private static final Logger log = LoggerFactory.getLogger(RealWeChatAuthClient.class);
     private static final String ENDPOINT = "https://api.weixin.qq.com/sns/jscode2session";
     private static final long BUDGET_NANOS = Duration.ofSeconds(3).toNanos();
+    private static final ExecutorService REQUESTS = new ThreadPoolExecutor(
+            0, 16, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64), task -> {
+                Thread thread = new Thread(task, "wechat-auth");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     private final String appId;
     private final String secret;
@@ -58,20 +72,37 @@ public final class RealWeChatAuthClient implements WeChatAuthClient {
             if (remaining <= 0) {
                 throw new WeChatUpstreamException();
             }
+            Future<JsonNode> pending;
             try {
-                JsonNode response = clients.apply(Duration.ofNanos(remaining))
-                        .get().uri(uri).retrieve().body(JsonNode.class);
+                pending = REQUESTS.submit(() -> clients.apply(Duration.ofNanos(remaining))
+                        .get().uri(uri).retrieve().body(JsonNode.class));
+            } catch (RejectedExecutionException e) {
+                throw new WeChatUpstreamException();
+            }
+            try {
+                JsonNode response = pending.get(remaining, TimeUnit.NANOSECONDS);
+                if (System.nanoTime() >= deadline) {
+                    throw new WeChatUpstreamException();
+                }
                 return classify(response, Duration.ofNanos(System.nanoTime() - started));
-            } catch (ResourceAccessException e) {
-                if (attempt == 0 && isConnectFailure(e)) {
+            } catch (TimeoutException e) {
+                pending.cancel(true);
+                log.warn("WeChat code exchange exceeded 3-second budget");
+                throw new WeChatUpstreamException();
+            } catch (InterruptedException e) {
+                pending.cancel(true);
+                Thread.currentThread().interrupt();
+                throw new WeChatUpstreamException();
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof ResourceAccessException access && attempt == 0
+                        && isConnectFailure(access)) {
                     continue;
                 }
-                log.warn("WeChat code exchange transport failure after {} ms",
-                        Duration.ofNanos(System.nanoTime() - started).toMillis());
-                throw new WeChatUpstreamException();
-            } catch (RestClientException e) {
-                log.warn("WeChat code exchange HTTP or response failure after {} ms",
-                        Duration.ofNanos(System.nanoTime() - started).toMillis());
+                if (cause instanceof RestClientException) {
+                    log.warn("WeChat code exchange transport or response failure after {} ms",
+                            Duration.ofNanos(System.nanoTime() - started).toMillis());
+                }
                 throw new WeChatUpstreamException();
             }
         }

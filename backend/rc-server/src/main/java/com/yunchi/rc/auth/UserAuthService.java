@@ -5,10 +5,12 @@ import com.yunchi.rc.auth.wechat.WeChatSession;
 import com.yunchi.rc.auth.wechat.WeChatUpstreamException;
 import com.yunchi.rc.common.exception.BizException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
+@Service
 public final class UserAuthService {
 
     private final WeChatAuthClient client;
