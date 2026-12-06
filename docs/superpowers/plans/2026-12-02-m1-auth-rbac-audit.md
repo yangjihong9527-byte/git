@@ -1,6 +1,8 @@
 # M1 身份、权限与审计 Implementation Plan
 
-> **状态：暂不执行。** 方向与契约已批准，但项目负责人明确 M1 实现暂不开始；开工前须再次确认。
+> **状态：执行中。** 项目负责人已确认 M1 开工；按任务逐项实现和验证。
+
+> 2026-12-05 已单独批准并执行[微信决策与错误映射方案](2026-12-05-wechat-decisions.md)。该授权覆盖契约同步及全局 `50020` → HTTP 403；M1 业务实现仍按本计划开工条件执行。
 
 **Goal:** 在 `rc-server` 中实现三类入口登录、JWT 身份校验、RBAC、数据范围、敏感脱敏、审计、员工/角色管理与登录锁定，并以 `V2`、`V3` 迁移落地七张表和权限种子。
 
@@ -14,11 +16,13 @@
 
 ## 全局约束
 
-- 实现前再次确认负责人已批准开工；当前只提交计划，不写代码。
-- ADR-0008—ADR-0014 已按提议批准；依赖只限 jjwt 0.13.0、`spring-security-crypto` 6.3.10，其他新增须新 ADR。
+- 项目负责人已确认开工；按已批准的模块计划逐项实施。
+- ADR-0008—ADR-0016 已批准；依赖只限 jjwt 0.13.0、`spring-security-crypto` 6.3.10，其他新增须新 ADR。
 - 不修改 `V1__baseline.sql`、`ddl-v1-baseline.md` 或已冻结的 M1 契约字段。
 - `V2` 只建表，`V3` 只种角色/权限；不得插入默认密码、真实密钥或 PII。
-- D1 外部资料未到位：微信真实客户端不实现，用户登录只接 fake；用户表不加手机号/unionid/昵称/头像列。
+- D1 的 W-1/W-2/W-4/W-6 已到位，W-10 已确认；按 ADR-0015 可实现 fake、真实客户端和本地测试。W-3 默认 unionid 可空且不建列，W-5/W-7 在真机联调前补齐，W-8/W-9 在对应授权、网络验证和上线阶段补齐。API schema 须在对应接口实现前评审冻结。
+- `user.phone` 为可空列及普通索引，允许多账号复用；V2 已按当前 DDL 生成。不建 unionid/昵称/头像列，不自动合并账号。
+- 绑定/改绑须验证号码控制权，手机号相同不授予跨账号权限；微信风控拦截返回 `50020` / HTTP 403，不签发令牌，客服不可绕过。
 - 员工/角色 OpenAPI 已冻结；不得改路径、字段或错误语义，变更须 ADR。
 - 每个任务单独提交、单独测试；不允许跨模块顺手改文件。
 - Redis 故障时登录与员工/角色写接口按契约 fail-closed。
@@ -45,6 +49,7 @@
 
 - [ ] 用 Testcontainers MySQL 8 执行 V1→V2。
 - [ ] 断言七表、唯一键、索引存在；`user` 使用反引号；`openid` 为 `utf8mb4_bin`。
+- [ ] `user.phone` 为可空 `VARCHAR(20)`，`idx_phone` 为普通索引；同一手机号可用于不同 openid 的用户，账号仍由 openid 唯一键区分。
 - [ ] 二次启动不重复执行；迁移失败时测试变红。
 
 ### Task 1b: V3 种子与首个管理员
@@ -71,20 +76,23 @@
 - [ ] `mvn -f backend/pom.xml -pl rc-server dependency:tree` 确认无 `spring-security-web/config/core`。
 - [ ] 记录依赖树到 ADR-0009 验证记录。
 
-### Task 1d: 微信 fake 与登录编排
+### Task 1d: 微信 fake、真实客户端与登录编排
 
 **Files:**
 - Create: `backend/rc-server/src/main/java/com/yunchi/rc/auth/wechat/WeChatAuthClient.java`
-- Create: `.../wechat/WeChatSession.java`、`WeChatCodeInvalidException.java`、`WeChatUpstreamException.java`
+- Create: `.../wechat/WeChatSession.java`、`WeChatCodeInvalidException.java`、`WeChatUserBlockedException.java`、`WeChatUpstreamException.java`
 - Create: `.../wechat/FakeWeChatAuthClient.java`（测试 profile）
+- Create: `.../wechat/RealWeChatAuthClient.java`（Boot 自带 RestClient）
 - Create: `.../UserAuthService.java`
 - Test: `.../UserAuthServiceTest.java`
+- Test: `.../wechat/RealWeChatAuthClientTest.java`（本地模拟响应，不调用微信）
 
-**接口：** fake 支持 `ok:<openid>`、`invalid`、`expired`、`upstream-error`；按 openid 建号；不自动合并。
+**接口：** fake 支持 `ok:<openid>`、`ok-nounionid:<openid>`、`invalid`、`expired`、`blocked`、`upstream-error`；按 openid 建号；不自动合并，不以手机号匹配或接管其他账号。
 
 - [ ] 成功登录建号；重复登录不重复建号；并发首次登录只建一条。
-- [ ] 无效/过期 → `40100`；上游故障 → `50000`；禁用用户 → `40100`。
-- [ ] 真实客户端不实现，留接口与 TODO 指向 D1 关闭条件。
+- [ ] 无效/过期 → `40100`；上游故障 → `50000`；禁用用户 → `40100`；风控拦截 → `50020` / HTTP 403，且不签发令牌。
+- [ ] 真实客户端按 ADR-0015 实现：errcode 缺失或为 0 且 openid 非空为成功；unionid 缺失可正常登录；40226 独立分类，40163/45009 仅作兜底；超时与重试遵守 3 秒总预算。
+- [ ] 本地模拟响应覆盖上述分支；真机联调待 W-5/W-7、重置后的凭据及网络条件齐备。登录 API schema 评审通过后再实现对外接口。
 
 ### Task 2a: 员工登录与令牌签发
 
@@ -94,6 +102,7 @@
 
 - [ ] bcrypt cost=12 校验；失败统一 `40100`；禁用 `40100`。
 - [ ] 令牌 claim：`uid`、`entryType`、`storeId`、`cityCode`；有效期 2 小时。
+- [ ] 按 ADR-0016 使用 HS256 与带 kid 的环境密钥表；旧密钥轮换后至少保留 2 小时。
 - [ ] 不把角色写入令牌作为授权依据。
 
 ### Task 2b: JWT Filter 与入口隔离
@@ -113,7 +122,7 @@
 - Create: `.../auth/RefreshTokenService.java`、`.../auth/TokenRevocationService.java`
 - Test: `.../auth/RefreshTokenServiceTest.java`
 
-- [ ] 刷新令牌 256 位随机，Redis 只存哈希与 TTL；每次刷新旋转。
+- [ ] 刷新令牌 256 位随机，Redis 只存哈希与 7 天 TTL；每次刷新旋转。
 - [ ] 登出、禁用、改密递增 `token_version` 并撤销 refresh token。
 - [ ] 每请求比对 `token_version`；旧令牌立即 `40100`。
 - [ ] 实现前按 D2/D3 固化 OpenAPI refresh/logout schema。

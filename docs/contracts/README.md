@@ -8,9 +8,10 @@
 | `state.md` | SRS 已定义的状态取值、转换和守卫 | 按 SRS 汇总；未定义转换不推断 |
 | `errors.md` | SRS 错误码与 HTTP 映射 | 错误码已汇总；标 `*` 的 HTTP 映射待确认 |
 | `ddl-v1-baseline.md` | `store`、`sys_config` 基线表结构 | 已冻结（ADR-0005）；`V1__baseline.sql` 的唯一依据 |
-| `ddl-m1.md` | M1 身份、RBAC 与审计七表结构 | 已冻结（ADR-0008） |
+| `ddl-m1.md` | M1 身份、RBAC 与审计七表结构 | 已冻结（ADR-0008）；2026-12-05 按 ADR-0015 修订 `user.phone` |
 | `m1-rbac.md` | 权限码目录、角色映射、种子与首个管理员 | 已冻结（ADR-0010） |
-| `wechat-login.md` | D1 微信登录契约、错误映射与外部资料清单 | 内部契约已批准（ADR-0011）；D1 外部资料未到位 |
+| `wechat-login.md` | D1 微信登录契约、错误映射与外部资料清单 | 内部契约已批准（ADR-0011/0015）；W-1/W-2/W-4/W-6 到位，D1 未关闭 |
+| `wechat-login-fill-guide.md` | W-1—W-10 的取数位置、填写格式、验收与回填模板 | 指引，非契约；只用于收集资料 |
 | `audit.md` | M1 审计范围、事务、脱敏与 IP 规则 | 已冻结（ADR-0012） |
 | `m1-admin-api.md` | 员工/角色接口、字段、分页与 `X-Request-Id` 幂等 | 已冻结（ADR-0013）；OpenAPI 已同步 |
 | `m1-auth-runtime.md` | 登录防爆破阈值与 metrics 内网边界 | 已冻结（ADR-0014） |
