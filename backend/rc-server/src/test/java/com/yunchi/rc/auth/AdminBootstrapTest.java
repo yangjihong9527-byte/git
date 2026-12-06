@@ -3,6 +3,9 @@ package com.yunchi.rc.auth;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -16,10 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "RC_M0_IT_ENABLED", matches = "true")
+@ExtendWith(OutputCaptureExtension.class)
 class AdminBootstrapTest {
 
     @Test
-    void createsFirstAdminOnceAndAuditsWithoutPassword() throws Exception {
+    void createsFirstAdminOnceAndAuditsWithoutPassword(CapturedOutput output) throws Exception {
         try (MySQLContainer<?> mysql = new MySQLContainer<>(DockerImageName.parse("mysql:8.0"))) {
             mysql.start();
             var source = new DriverManagerDataSource(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword());
@@ -60,6 +64,7 @@ class AdminBootstrapTest {
             assertThat(((Number) employee.get("must_change_password")).intValue()).isEqualTo(1);
             assertThat(new BCryptPasswordEncoder(12).matches("very-long-secret-123", (String) employee.get("password_hash")))
                     .isTrue();
+            assertThat((String) employee.get("password_hash")).startsWith("$2a$12$");
             assertThat(count(jdbc, """
                     SELECT COUNT(*) FROM sys_employee_role er JOIN sys_role r ON r.id=er.role_id
                     WHERE er.employee_id=? AND r.role_code='ADMIN'
@@ -74,6 +79,7 @@ class AdminBootstrapTest {
             runner.run(null);
             assertThat(count(jdbc, "SELECT COUNT(*) FROM sys_employee")).isEqualTo(1);
             assertThat(count(jdbc, "SELECT COUNT(*) FROM operation_log")).isEqualTo(1);
+            assertThat(output.getAll()).doesNotContain("very-long-secret-123", "another-long-secret");
         }
     }
 

@@ -8,6 +8,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @EnabledIfEnvironmentVariable(named = "RC_M0_IT_ENABLED", matches = "true")
@@ -30,6 +32,13 @@ class M1SeedMigrationTest {
                     .isEqualTo(6);
             assertThat(count(jdbc, "SELECT COUNT(*) FROM sys_role WHERE role_code='USER'"))
                     .isZero();
+            Map<String, Integer> expectedGrants = Map.of(
+                    "STORE_STAFF", 11, "STORE_MANAGER", 14, "OPERATOR", 16,
+                    "RISK", 8, "FINANCE", 14, "ADMIN", 27);
+            expectedGrants.forEach((role, expected) -> assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM sys_role_permission rp
+                    JOIN sys_role r ON r.id=rp.role_id WHERE r.role_code=?
+                    """, Integer.class, role)).as("%s grants", role).isEqualTo(expected));
             assertThat(hasPermission(jdbc, "ADMIN", "EMPLOYEE_MANAGE_EXECUTE")).isTrue();
             assertThat(hasPermission(jdbc, "ADMIN", "SENSITIVE_VIEW")).isTrue();
             assertThat(hasPermission(jdbc, "RISK", "SENSITIVE_VIEW")).isTrue();

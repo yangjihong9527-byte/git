@@ -34,6 +34,7 @@ class OpenApiContractTest {
         assertNotNull(parsed.getOpenAPI().getPaths());
 
         Set<String> expected = readSrsOperations(srs);
+        applyApprovedM1Operations(expected);
         Set<String> actual = new HashSet<>();
         Set<String> operationIds = new HashSet<>();
         parsed.getOpenAPI().getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
@@ -45,7 +46,7 @@ class OpenApiContractTest {
             assertFalse(operation.getResponses().isEmpty(), path + " " + method + " 的 responses 为空");
             String status = operation.getExtensions() == null
                     ? null : (String) operation.getExtensions().get("x-contract-status");
-            assertTrue(Set.of("pending-schema", "partial-schema").contains(status), path + " " + method + " 的契约状态无效: " + status);
+            assertTrue(Set.of("pending-schema", "partial-schema", "frozen").contains(status), path + " " + method + " 的契约状态无效: " + status);
         }));
 
         assertEquals(expected, actual, () -> "SRS 与 OpenAPI 操作不一致；缺失=" + difference(expected, actual) + "；多余=" + difference(actual, expected));
@@ -70,6 +71,20 @@ class OpenApiContractTest {
             for (String method : methods.split("/")) operations.add(method.trim().toUpperCase(Locale.ROOT) + " " + path);
         }
         return operations;
+    }
+
+    private void applyApprovedM1Operations(Set<String> operations) {
+        // M1 admin API and auth runtime contracts refine the SRS operation list.
+        operations.removeAll(Set.of(
+                "PUT /api/admin/employees", "DELETE /api/admin/employees",
+                "PUT /api/admin/roles", "DELETE /api/admin/roles"));
+        operations.addAll(Set.of(
+                "GET /api/admin/employees/{id}", "PUT /api/admin/employees/{id}",
+                "DELETE /api/admin/employees/{id}", "GET /api/admin/roles/{id}",
+                "PUT /api/admin/roles/{id}", "DELETE /api/admin/roles/{id}",
+                "POST /api/user/auth/refresh", "POST /api/user/auth/logout",
+                "POST /api/store/auth/refresh", "POST /api/store/auth/logout",
+                "POST /api/admin/auth/refresh", "POST /api/admin/auth/logout"));
     }
 
     private Set<String> difference(Set<String> left, Set<String> right) {
