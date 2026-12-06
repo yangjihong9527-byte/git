@@ -9,6 +9,7 @@ import org.testcontainers.utility.DockerImageName;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,22 +37,22 @@ class M1SchemaMigrationTest {
                     }
                 }
 
-                assertIndex(connection, "user", "uk_openid", false);
-                assertIndex(connection, "user", "idx_phone", true);
-                assertIndex(connection, "user", "idx_status", true);
-                assertIndex(connection, "sys_employee", "uk_username", false);
-                assertIndex(connection, "sys_employee", "idx_store_status", true);
-                assertIndex(connection, "sys_employee", "idx_city_status", true);
-                assertIndex(connection, "sys_role", "uk_role_code", false);
-                assertIndex(connection, "sys_permission", "uk_permission_code", false);
-                assertIndex(connection, "sys_permission", "idx_resource_action", true);
-                assertIndex(connection, "sys_role_permission", "uk_role_permission", false);
-                assertIndex(connection, "sys_role_permission", "idx_permission", true);
-                assertIndex(connection, "sys_employee_role", "uk_employee_role", false);
-                assertIndex(connection, "sys_employee_role", "idx_role", true);
-                assertIndex(connection, "operation_log", "idx_operator", true);
-                assertIndex(connection, "operation_log", "idx_resource", true);
-                assertIndex(connection, "operation_log", "idx_created", true);
+                assertIndex(connection, "user", "uk_openid", false, "openid");
+                assertIndex(connection, "user", "idx_phone", true, "phone");
+                assertIndex(connection, "user", "idx_status", true, "status");
+                assertIndex(connection, "sys_employee", "uk_username", false, "username");
+                assertIndex(connection, "sys_employee", "idx_store_status", true, "store_id", "status");
+                assertIndex(connection, "sys_employee", "idx_city_status", true, "city_code", "status");
+                assertIndex(connection, "sys_role", "uk_role_code", false, "role_code");
+                assertIndex(connection, "sys_permission", "uk_permission_code", false, "permission_code");
+                assertIndex(connection, "sys_permission", "idx_resource_action", true, "resource", "action");
+                assertIndex(connection, "sys_role_permission", "uk_role_permission", false, "role_id", "permission_id");
+                assertIndex(connection, "sys_role_permission", "idx_permission", true, "permission_id");
+                assertIndex(connection, "sys_employee_role", "uk_employee_role", false, "employee_id", "role_id");
+                assertIndex(connection, "sys_employee_role", "idx_role", true, "role_id");
+                assertIndex(connection, "operation_log", "idx_operator", true, "operator_type", "operator_id", "created_at");
+                assertIndex(connection, "operation_log", "idx_resource", true, "resource_type", "resource_id", "created_at");
+                assertIndex(connection, "operation_log", "idx_created", true, "created_at");
 
                 Map<String, String> columns = new java.util.HashMap<>();
                 try (var result = metadata.getColumns(null, null, "user", "phone")) {
@@ -82,18 +83,21 @@ class M1SchemaMigrationTest {
         }
     }
 
-    private static void assertIndex(Connection connection, String table, String index, boolean nonUnique)
+    private static void assertIndex(Connection connection, String table, String index,
+                                    boolean nonUnique, String... columns)
             throws SQLException {
+        Map<Integer, String> actualColumns = new TreeMap<>();
         try (var indexes = connection.getMetaData().getIndexInfo(null, null, table, false, false)) {
             while (indexes.next()) {
                 if (index.equals(indexes.getString("INDEX_NAME"))) {
                     assertThat(indexes.getBoolean("NON_UNIQUE"))
                             .as("%s.%s non-unique", table, index)
                             .isEqualTo(nonUnique);
-                    return;
+                    actualColumns.put(indexes.getInt("ORDINAL_POSITION"), indexes.getString("COLUMN_NAME"));
                 }
             }
         }
-        throw new AssertionError(table + "." + index + " index is missing");
+        assertThat(actualColumns.values()).as("%s.%s columns", table, index)
+                .containsExactly(columns);
     }
 }

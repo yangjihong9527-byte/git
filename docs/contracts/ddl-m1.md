@@ -1,7 +1,7 @@
 # M1 身份、RBAC 与审计表 DDL 契约（草案）
 
-**状态**：已冻结（2026-12-02，ADR-0008 按提议批准）。可据此生成 Flyway 迁移；本次未生成迁移。
-**依据**：SRS V2.1 §2.1—2.4、§3.3、§8.4、§9.1、§9.5、§10.3；M1 规格 D3—D6、D9、D10、D15；[ADR-0008](../adr/0008-m1-schema.md)。
+**状态**：已冻结（2026-12-02，ADR-0008 按提议批准）；2026-12-05 按 ADR-0015 修订 `user.phone`；2026-12-06 已据此生成 Flyway V2 迁移。
+**依据**：SRS V2.1 §2.1—2.4、§3.3、§8.4、§9.1、§9.5、§10.3；M1 规格 D3—D6、D9、D10、D15；[ADR-0008](../adr/0008-m1-schema.md)、[ADR-0015](../adr/0015-d1-wechat-materials-landing.md)。
 **用途**：批准后逐字生成 `V2__m1_auth_rbac_audit.sql`；两者不一致即为缺陷。
 
 ## 范围与统一约定
@@ -12,7 +12,7 @@
 - 可变的业务表带 `version`、`created_at`、`updated_at`；关联表和审计表不带`s updated_at/version`。
 - 状态枚举用大写字符串，取值以本契约和 SRS 为准，不自造。
 - 字符集统一 `utf8mb4`，引擎 `InnoDB`，MySQL 8.0。
-- 不在本版建 WeChat 资料列（D1）和写接口幂等列（D15），见「未纳入本版的字段」。
+- 本版建 `user.phone`（ADR-0015，W-4 定"下单前绑定"）；`unionid`、昵称、头像仍不建（W-3 未定），写接口幂等列不建（D15），见「未纳入本版的字段」。
 - 不写种子数据；角色/权限种子与首个管理员引导按 D9 单独落地。
 
 ## DDL
@@ -23,6 +23,7 @@
 CREATE TABLE `user` (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   openid VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '微信 openid，区分大小写，唯一',
+  phone VARCHAR(20) DEFAULT NULL COMMENT '手机号，明文存储、展示脱敏；不唯一，一个号可绑多个微信',
   status VARCHAR(16) NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
   token_version INT NOT NULL DEFAULT 0 COMMENT '禁用/撤销凭证时 +1，用于即时失效',
   last_login_at DATETIME DEFAULT NULL COMMENT '最后登录时间',
@@ -31,6 +32,7 @@ CREATE TABLE `user` (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_openid (openid),
+  KEY idx_phone (phone),
   KEY idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
 ```
@@ -161,7 +163,8 @@ CREATE TABLE operation_log (
 
 | 表 | 来源 | 说明 |
 | --- | --- | --- |
-| `user` | SRS 3.3「openid 唯一」 | 只建登录必需列 |
+| `user` | SRS 3.3「openid 唯一」、§2.4 | 只建登录必需列 |
+| `user.phone` | SRS 9.2 `/api/user/auth/phone`；ADR-0015（W-4=B） | 绑定时机在下单前，登录不要求；不唯一 |
 | `user.status`、`user.token_version` | 决策（D3） | 用户禁用须即时生效；若 D3 最终改用 Redis 禁用集合，则删 `token_version` |
 | `sys_employee.password_hash` | SRS 10.3「员工密码 bcrypt」 | 长度按 bcrypt 60 字符预留到 100，便于将来换算法 |
 | `sys_employee.data_scope`、`store_id`、`city_code` | SRS 3.3「数据范围在 employee」、§2.2 | 数据范围单一来源在员工行 |
@@ -182,12 +185,14 @@ CREATE TABLE operation_log (
 5. **审计表不做软删、不加 `updated_at`/`version`**：只追加。
 6. **`operation_log.before_json`/`after_json` 存脱敏后的值**：敏感字段不得以明文进入审计；写失败是否阻断业务按 D6 的 fail-closed 执行。
 7. **`phone` 暂存明文、展示脱敏**：SRS §8.4 只要求身份证/驾驶证加密；手机号按 §2.4 默认脱敏展示。若后续要求加密，另立 ADR 并改列。
+8. **`phone` 不建唯一键，只建普通索引 `idx_phone`**：项目负责人已确认允许同一手机号绑定多个微信账号，故保留普通索引。W-10 的“不自动合并”是独立决定；手机号唯一也可以通过拒绝重复绑定等方式实现，无须自动合并。V1 不据手机号关联、授权或转移其他账号的实名、订单及资金数据（ADR-0015）。
+9. **不建 `unionid` 列**：官方 `code2Session` 仅在绑定开放平台时返回 `unionid`（W-2）；W-3 未确认前不落库，字段在 Java 侧按可空处理。
 
 ## 未纳入本版的字段
 
 | 字段/能力 | 原因 | 归属 |
 | --- | --- | --- |
-| `unionid`、`nickname`、`avatar_url`、用户手机号 | 微信登录请求/响应 schema 未评审 | D1 |
+| `unionid`、`nickname`、`avatar_url` | 微信登录请求/响应 schema 未评审；W-3 未定 | D1 |
 | 员工/角色写接口的 `request_id` 唯一键 | 幂等去重键、重复响应、保留期未定 | D15 |
 | 角色的 `data_scope` 列 | SRS 明确数据范围在员工 | D5（如改向再补） |
 | 密码复杂度、失败次数、锁定截止时间 | 登录锁定用 Redis 计数，不落库；密码策略归 M9 | D12、D16 |
@@ -195,7 +200,8 @@ CREATE TABLE operation_log (
 
 ## 落地要求
 
-- 本契约经 ADR-0008 批准后，逐字生成 `backend/rc-server/src/main/resources/db/migration/V2__m1_auth_rbac_audit.sql`，只含上述 `CREATE TABLE`。
+- 本契约经 ADR-0008 批准、ADR-0015 修订后，逐字生成 `backend/rc-server/src/main/resources/db/migration/V2__m1_auth_rbac_audit.sql`，只含上述 `CREATE TABLE`。
+- 修订不另开 `V4`：ADR-0015 决策时 `V2` 尚未生成、未进任何环境，加列直接进入首次生成的 `V2`。
 - 不写 `IF NOT EXISTS`；不插种子数据；`flyway_schema_history` 不进契约。
 - 迁移须在空库执行一次、重复启动一次验证幂等，并记录结果。
 - `V2` 一旦进入任何环境即不得修改，后续变更只允许新增 `V3__`。
