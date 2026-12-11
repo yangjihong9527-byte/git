@@ -1,6 +1,6 @@
 # D1 微信登录契约与资料清单（草案）
 
-**状态**：内部契约已批准（2026-12-02，ADR-0011）；**W-1/W-2/W-4/W-6 已到位，W-10 已确认（2026-12-05，ADR-0015）**。W-3/W-5/W-7/W-8/W-9 按对应阶段补充；OpenAPI schema 仍为 `pending-schema`，D1 整体尚未关闭。
+**状态**：内部契约已批准（2026-12-02，ADR-0011）；**W-1/W-2/W-4/W-6 已到位，W-10 已确认（2026-12-05，ADR-0015）**。W-3/W-5/W-7/W-8/W-9 按对应阶段补充；登录/刷新 schema 已按 ADR-0017 冻结，绑定接口仍为 `pending-schema`，D1 整体尚未关闭。
 **依据**：SRS V2.1 §9.2、§10.3；M1 规格 D1、D3、D12；[`ddl-m1.md`](ddl-m1.md)、[ADR-0011](../adr/0011-m1-wechat-login.md)、[ADR-0015](../adr/0015-d1-wechat-materials-landing.md)。
 **用途**：据此补 OpenAPI schema、实现 `WeChatAuthClient` 与登录流程。填写方法见 [`wechat-login-fill-guide.md`](wechat-login-fill-guide.md)。
 
@@ -123,7 +123,7 @@ public record WeChatSession(String openid, String unionid, String sessionKey) {
 ```
 
 - 不返回 `mustBindPhone`（W-4 已定 B）；不返回 `openid`、`session_key`、微信 `errcode`/`errmsg`。
-- OpenAPI 在 D1 评审通过前保持 `pending-schema`。
+- OpenAPI 登录/刷新 schema 已按 ADR-0017 冻结；`/api/user/auth/phone` 绑定接口仍在 D1 评审前保持 `pending-schema`。
 
 ## 三、测试 fake
 
@@ -147,7 +147,7 @@ public record WeChatSession(String openid, String unionid, String sessionKey) {
 - [x] W-6 覆盖本接口四个官方错误码。
 - [x] W-10 已于 2026-12-05 确认不自动合并；手机号允许多账号复用作为独立决定记录。
 - [ ] W-3 确认 `unionid` 是否建列（当前默认不建列、可空，不阻塞客户端开发）。
-- [ ] 请求/响应 schema 评审通过并写入 OpenAPI。
+- [x] 登录/刷新请求/响应 schema 已按 ADR-0017 冻结并写入 OpenAPI；手机号绑定 schema 仍待评审。
 - [x] `WeChatAuthClient`、三类异常与 fake 已实现并通过代码复核。
 - [x] 3 秒超时、错误映射（含 `40226`）、首次建号事务与禁用规则已有测试用例。
 - [ ] 真机联调通过（依赖 W-5 域名白名单、W-7 测试 code）。

@@ -5,7 +5,7 @@ info:
   description: >-
     按 SRS V2.1 第 9 章整理。路径、方法和少量示例字段有明确依据；
     标有 pending-schema 的操作缺少请求或响应字段定义，不得据此直接实现。
-    M1 员工/角色接口已按 ADR-0013 冻结；用户登录仍待 D1 外部资料。
+    M1 员工/角色接口已按 ADR-0013 冻结；认证会话接口已按 ADR-0017 冻结。
 tags:
   - name: user
     description: 用户端
@@ -23,30 +23,54 @@ paths:
       tags: [user]
       summary: 微信 code 登录
       operationId: userLogin
-      description: 请求/响应字段未在 SRS 中定义。
+      description: 按 ADR-0015/0017 使用微信一次性 code 登录。
       security: []
-      x-contract-status: pending-schema
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserLoginRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserTokenResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/user/auth/refresh:
     post:
       tags: [user]
       summary: 刷新用户令牌
       operationId: refreshUserToken
-      description: 刷新令牌通过请求体传递，不放入 URL；请求/响应 schema 待 M1-D2 定稿。
+      description: 刷新令牌通过请求体传递，不放入 URL；每次成功刷新都会旋转令牌。
       security: []
-      x-contract-status: pending-schema
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 令牌已旋转
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserTokenResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/user/auth/logout:
     post:
       tags: [user]
       summary: 用户登出
       operationId: logoutUser
-      description: 撤销令牌；请求 schema 待补。
-      x-contract-status: pending-schema
+      description: 登出当前用户的所有会话，访问令牌与刷新令牌即时失效。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
@@ -334,28 +358,69 @@ paths:
       summary: 门店员工登录
       operationId: storeLogin
       security: []
-      x-contract-status: pending-schema
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeLoginRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeTokenResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/store/auth/refresh:
     post:
       tags: [store]
       summary: 刷新门店员工令牌
       operationId: refreshStoreToken
-      description: 刷新令牌通过请求体传递，不放入 URL；请求/响应 schema 待 M1-D2 定稿。
+      description: 刷新令牌通过请求体传递，不放入 URL；每次成功刷新都会旋转令牌。
       security: []
-      x-contract-status: pending-schema
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 令牌已旋转
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeTokenResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/store/auth/logout:
     post:
       tags: [store]
       summary: 门店员工登出
       operationId: logoutStore
-      description: 撤销令牌；请求 schema 待补。
-      x-contract-status: pending-schema
+      description: 登出当前员工的所有会话，访问令牌与刷新令牌即时失效。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/store/auth/password:
+    put:
+      tags: [store]
+      summary: 修改门店员工密码
+      operationId: changeStorePassword
+      description: 首登改密或日常改密；成功后撤销该员工所有会话。
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeePasswordChangeRequest' }
+      x-contract-status: frozen
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
@@ -516,28 +581,69 @@ paths:
       summary: 后台员工登录
       operationId: adminLogin
       security: []
-      x-contract-status: pending-schema
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeLoginRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeTokenResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/admin/auth/refresh:
     post:
       tags: [admin]
       summary: 刷新后台员工令牌
       operationId: refreshAdminToken
-      description: 刷新令牌通过请求体传递，不放入 URL；请求/响应 schema 待 M1-D2 定稿。
+      description: 刷新令牌通过请求体传递，不放入 URL；每次成功刷新都会旋转令牌。
       security: []
-      x-contract-status: pending-schema
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
       responses:
-        '200': { $ref: '#/components/responses/ResultResponse' }
+        '200':
+          description: 令牌已旋转
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeTokenResult' }
         default: { $ref: '#/components/responses/ErrorResponse' }
   /api/admin/auth/logout:
     post:
       tags: [admin]
       summary: 后台员工登出
       operationId: logoutAdmin
-      description: 撤销令牌；请求 schema 待补。
-      x-contract-status: pending-schema
+      description: 登出当前员工的所有会话，访问令牌与刷新令牌即时失效。
+      x-contract-status: frozen
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      responses:
+        '200': { $ref: '#/components/responses/ResultResponse' }
+        default: { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/auth/password:
+    put:
+      tags: [admin]
+      summary: 修改后台员工密码
+      operationId: changeAdminPassword
+      description: 首登改密或日常改密；成功后撤销该员工所有会话。
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeePasswordChangeRequest' }
+      x-contract-status: frozen
       responses:
         '200': { $ref: '#/components/responses/ResultResponse' }
         default: { $ref: '#/components/responses/ErrorResponse' }
@@ -1047,8 +1153,7 @@ paths:
       tags: [common]
       summary: 指标
       operationId: getMetrics
-      description: 仅限内网并由入口层 ACL 保护；无法保证网络隔离时移出免认证白名单并要求内部认证。响应格式待补。
-      security: []
+      description: 当前未注册，默认关闭且不在免认证白名单中。上线评审确定管理端口或网关 ACL 后，才可启用并重新评审免认证配置；响应格式待补。
       x-internal: true
       x-contract-status: pending-schema
       responses:
@@ -1097,7 +1202,7 @@ components:
       name: X-Request-Id
       in: header
       required: true
-      description: 写操作幂等键；同一逻辑操作重试必须复用。
+      description: 请求关联标识；员工/角色写操作的幂等语义见 ADR-0013，认证操作仅用于追踪。
       schema:
         type: string
         pattern: '^[A-Za-z0-9_-]{1,64}$'
@@ -1251,6 +1356,7 @@ components:
         cityCode: { type: string, nullable: true }
         roleCodes:
           type: array
+          description: 自建角色仅补充 ADMIN 入口权限；分配自建角色时必须同时包含 ADMIN 内置角色。
           minItems: 1
           items: { type: string }
         status: { type: string, enum: [ENABLED, DISABLED] }
@@ -1282,6 +1388,7 @@ components:
         cityCode: { type: string, nullable: true }
         roleCodes:
           type: array
+          description: 自建角色仅补充 ADMIN 入口权限；分配自建角色时必须同时包含 ADMIN 内置角色。
           minItems: 1
           items: { type: string }
         status: { type: string, enum: [ENABLED, DISABLED], default: ENABLED }
@@ -1296,6 +1403,7 @@ components:
         cityCode: { type: string, nullable: true }
         roleCodes:
           type: array
+          description: 自建角色仅补充 ADMIN 入口权限；分配自建角色时必须同时包含 ADMIN 内置角色。
           minItems: 1
           items: { type: string }
         status: { type: string, enum: [ENABLED, DISABLED] }
@@ -1388,3 +1496,51 @@ components:
         - type: object
           properties:
             data: { $ref: '#/components/schemas/RolePage' }
+    UserLoginRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 512, description: 微信 wx.login 返回的一次性 code。 }
+    EmployeeLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 256, format: password }
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 32, maxLength: 128, format: password }
+    UserTokenData:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string, format: password }
+        expiresIn: { type: integer, enum: [7200] }
+    EmployeeTokenData:
+      allOf:
+        - $ref: '#/components/schemas/UserTokenData'
+        - type: object
+          required: [mustChangePassword]
+          properties:
+            mustChangePassword: { type: boolean }
+    UserTokenResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/UserTokenData' }
+    EmployeeTokenResult:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/EmployeeTokenData' }
+    EmployeePasswordChangeRequest:
+      type: object
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword: { type: string, minLength: 1, maxLength: 256, format: password }
+        newPassword: { type: string, minLength: 12, maxLength: 72, format: password }

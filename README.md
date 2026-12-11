@@ -1,7 +1,7 @@
 # 云驰租车 · 项目工作区
 
 **工作目录**：`G:\yjh9527\project\car\yunchi-rental`
-**状态**：文档基线 V1.0 / SRS V2.1；代码未开始；下一步 M0 工程底座。
+**状态**：M0 已完成；M1 身份、RBAC、审计主体实现与审核修复已完成（P0/P1 代码与治理项已关闭，P2 保留）；下一步 M2 资产主数据与价格。
 **原则**：所有开发文档、代码、脚本、迁移都放在本目录内；根目录不再放开发文件。
 
 ## 目录
@@ -20,7 +20,7 @@ yunchi-rental/
 │  ├─ modules/            # M0—M9 模块卡
 │  ├─ contracts/          # OpenAPI / 状态 / 错误码
 │  └─ adr/                # 架构决策记录
-├─ backend/               # Spring Boot 多模块（待建）
+├─ backend/               # Spring Boot 多模块（M0 底座 + M1 实现）
 ├─ web/                   # Vue3 门店 + 后台（待建）
 ├─ miniprogram/           # 微信小程序（待建）
 └─ scripts/               # 本地开发脚本（待建）

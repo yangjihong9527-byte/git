@@ -38,3 +38,11 @@ MyBatis 3.0.4 的发布 POM 使用 Spring Boot 3.4.0 作为其自身构建 BOM�
 ## 回滚方式
 
 移除 MyBatis Starter 与 Redis Starter，删除 mapper 类型、XML、相关配置与集成测试；Jackson 时区和日期字符串配置按 API 时间契约保留。无需回滚数据库，未新增迁移或数据。
+
+## 2026-12-11 补记：M0-T8 StoreMapper CRUD
+
+- 本 ADR 原文“数据访问只实现 store 的只读按城市查启用门店示例”仅针对 M0-T5 的持久层接通任务。
+- M0-T8 按模块卡要求增加 `StoreMapper` 的创建、更新、删除方法及 `StoreService.createStores/updateStore/deleteStore`，用于 CRUD、事务回滚和乐观锁黄金样板。
+- 这些写方法未被暴露为 HTTP Controller/API，仅服务层与集成测试使用；不改变本 ADR 的 MyBatis/Redis/Jackson 决策。
+- 验证：`StoreServiceIntegrationTest` 覆盖创建、查询、更新、删除、批量唯一键冲突回滚和过期版本拒绝。
+- 若后续要将门店写接口开放为 API，须先完成对应 OpenAPI schema 与 ADR 评审，不得直接套用测试服务方法。

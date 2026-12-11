@@ -1,7 +1,7 @@
 # M1 员工与角色接口契约（草案，D10/D15）
 
-**状态**：已冻结（2026-12-02，ADR-0013 按提议批准）。OpenAPI 员工/角色部分已同步冻结；M1 实现暂未开始。
-**依据**：SRS V2.1 §2.3、§9.1、§9.4、§9.5；M1 规格 D5、D9、D10、D15；[`m1-rbac.md`](m1-rbac.md)、[`ddl-m1.md`](ddl-m1.md)、[ADR-0013](../adr/0013-m1-admin-api-idempotency.md)。
+**状态**：已冻结（2026-12-02，ADR-0013 按提议批准；自建角色入口范围按 ADR-0019 修订）。OpenAPI 员工/角色部分已同步冻结；M1-T6 已实现，2026-12-11 回归测试与 E2E 已通过。
+**依据**：SRS V2.1 §2.3、§9.1、§9.4、§9.5；M1 规格 D5、D9、D10、D15；[`m1-rbac.md`](m1-rbac.md)、[`ddl-m1.md`](ddl-m1.md)、[ADR-0013](../adr/0013-m1-admin-api-idempotency.md)、[ADR-0019](../adr/0019-m1-custom-role-entry.md)。
 **用途**：冻结 `/api/admin/employees`、`/api/admin/roles` 的请求/响应、错误、分页与幂等语义，供 M1-T6 实现。
 
 ## 一、通用约定
@@ -48,13 +48,14 @@
 | `password` | 8—72 字节（bcrypt 上限），不得等于 username；完整策略归 M9 |
 | `realName` | 1—64 字符 |
 | `phone` | 可选；中国大陆手机号格式；响应默认脱敏 |
-| `dataScope` | `SELF`/`STORE`/`CITY`/`ALL`；V1 员工只用 `STORE`/`ALL` |
-| `storeId` | `dataScope=STORE` 必填且门店存在；其他范围必须为空 |
+| `dataScope` | 请求只接受 `STORE`/`ALL`；实际值按角色并集计算并回写，`CITY`/`SELF` 在 V1 拒绝 |
+| `storeId` | 分配了任一 STORE 入口内置角色时必填且门店存在；没有 STORE 角色时必须为空。兼具 STORE/ADMIN 角色的员工聚合范围为 `ALL`，仍保留 `storeId` 绑定门店入口 |
 | `cityCode` | `dataScope=CITY` 必填；V1 不接受（CITY 预留） |
-| `roleCodes` | 至少 1 个；角色必须存在、启用、未删除 |
+| `roleCodes` | 至少 1 个；角色必须存在、启用、未删除；自建角色仅用于 ADMIN 入口，且员工必须同时绑定 ADMIN 内置角色 |
 | `status` | 可选，默认 `ENABLED` |
 
 - 创建时密码用 bcrypt（cost=12）现算；`must_change_password=1`，首登强制改密。
+- 角色至少包含一个 STORE 或 ADMIN 入口内置角色以允许对应入口登录；自建角色只补充 ADMIN 入口权限，不定义数据范围，且仅允许分配给含 ADMIN 内置角色的员工。
 - 创建、角色绑定、审计同事务；失败全部回滚。
 
 ### 更新请求
@@ -74,13 +75,15 @@
 
 - `username`、`password` 不在更新范围；密码重置归 M9。
 - `status` 改为 `DISABLED`、角色变化或数据范围变化时，同一事务递增 `token_version`。
-- 角色变化后按 `m1-rbac.md` 重算 `data_scope`；与请求值不一致时以角色并集为准，或拒绝 `40001`，二选一须评审确认（建议：以角色并集为准并回写）。
+- 角色变化后按 `m1-rbac.md` 重算 `data_scope`；与请求值不一致时以角色并集为准并回写（按评审结论）。
+- `storeId` 按 STORE 入口内置角色判断：兼具 STORE/ADMIN 角色时即使聚合范围为 `ALL`，仍保留门店绑定。
 - 不允许把自己改为 `DISABLED` 或删除自己。
 - 不允许移除最后一个启用管理员的 `ADMIN` 角色或禁用/删除该账号；违反 → `40900`。
 
 ### 删除
 
 - 软删：`deleted_at=now()`、`status='DISABLED'`、`token_version+1`；不物理删除。
+- 同一事务删除该员工的 `sys_employee_role` 绑定；审计 `before` 保留原角色列表，`after` 记录 `roleCodes=[]`。
 - 已删除员工再删：幂等成功（返回首次结果）或 `40400`；建议按幂等键返回首次结果。
 - 不允许删除自己或最后一个启用管理员 → `40900`。
 
@@ -163,7 +166,7 @@
 ### 删除
 
 - 仅自建角色可删；软删 `deleted_at=now()`。
-- 内置角色、仍被员工引用的角色 → `40900`。
+- 内置角色、仍被未软删员工引用的角色 → `40900`；只被软删员工引用时允许删除。
 - 已删除角色再删：按幂等键返回首次结果。
 
 ### 响应
@@ -203,9 +206,10 @@
 ### 去重键与存储
 
 - Key：`idem:{operatorType}:{operatorId}:{method}:{path}:{requestId}`。
-- 使用 Redis；首次请求 `SET key IN_PROGRESS NX EX 86400`。
-- 成功后写入 `{state:DONE, status, body, fingerprint}`，TTL 24 小时。
-- `fingerprint` = 规范化请求体（去掉 `version`？不去掉）的 SHA-256；同一 ID 不同 fingerprint 视为误用。
+- 使用 Redis；首次请求 `SET key P:<ownerToken> NX EX 120`。
+- 业务成功后，在数据库事务内将响应暂存到 `key:stage` 并把占位、暂存记录延长至 24 小时；数据库提交后原子转为 `{state:DONE, status, body, fingerprint}`。
+- `fingerprint` = 对规范化请求体递归剔除敏感字段（`password`、`passwordHash`、`token`、`refreshToken`、`accessToken`、`sessionKey`、`secret`、`credential`、微信 `code` 等）后的 SHA-256；`version` 保留。敏感字段值不参与指纹。
+- 同一 `X-Request-Id`、相同业务字段但密码不同 → 重放首次结果；需要不同密码的新操作必须使用新的 `X-Request-Id`。
 
 ### 重复请求行为
 
@@ -216,10 +220,12 @@
 | `IN_PROGRESS` | 同 key | `40902`，`Retry-After: 1`，不执行 |
 | 无 key | 首次 | 正常执行并占位 |
 
-- 业务失败（4xx/5xx）后删除占位，允许客户端用同一 ID 重试。
+- 业务失败（4xx/5xx）后删除占位和暂存记录，允许客户端用同一 ID 重试；若 Redis 短断导致清理失败，未暂存响应的占位 2 分钟后过期。
 - 幂等命中不重复写 `operation_log`。
 - Redis 不可用：**fail-closed**，返回 `50000`，不执行写操作；记录告警。
-- 保留期 24 小时；过期后同 ID 重试视为新请求，可能重复创建，客户端须使用新 ID 表示新操作。
+- 数据库提交后若 Redis 完成态转存失败，首次请求仍返回成功并保留 24 小时防重占位；同 ID 重试在占位过期前返回 `40902`，该窗口内不保证响应重放。
+- 若数据库提交在暂存后失败且 Redis 清理也失败，暂存占位会保留至 24 小时租期结束，同 ID 重试返回 `40902`，以避免重复执行。
+- 完成态保留 24 小时；过期后同 ID 重试视为新请求，可能重复创建，客户端须使用新 ID 表示新操作。
 
 ## 五、错误码
 

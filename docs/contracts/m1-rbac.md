@@ -1,6 +1,6 @@
 # M1 RBAC 权限码与种子契约（草案）
 
-**状态**：已冻结（2026-12-02，ADR-0010 按提议批准）。`V3` 迁移和权限种子已生成并验证。
+**状态**：已冻结（2026-12-02，ADR-0010 按提议批准；自建角色入口范围按 ADR-0019 修订）。`V3` 迁移和权限种子已生成并验证。
 **依据**：SRS V2.1 §2.1—2.4、§3.3、§9.1、§10.3；M1 规格 D5、D9、D12、D16；[`ddl-m1.md`](ddl-m1.md)、[ADR-0010](../adr/0010-m1-rbac-seed.md)。
 **用途**：`V3__m1_rbac_seed.sql`、`@RequirePermission`、权限解析与角色管理的唯一授权来源。
 
@@ -20,7 +20,8 @@ V1 只有员工身份进入 `sys_role`；小程序用户不建员工角色，入
 - `USER`（小程序用户）不落 `sys_role`，令牌 `entryType=USER`，数据范围固定 `SELF`。
 - `CITY` 预留：V1 不给任何角色分配；启用前须新增城市负责人角色与 ADR。
 - 多角色：权限取并集；数据范围取最大（`SELF < STORE < CITY < ALL`）；字段范围只要任一角色具备 `SENSITIVE_VIEW` 即可查看明文。
-- 员工可同时持有 STORE 和 ADMIN 入口角色。登录时只要求当前入口至少有一个有效角色；后续请求的权限解析须只计算当前入口的角色，防止另一入口的权限跨入。STORE 入口仍绑定 `storeId`；聚合 `data_scope=ALL` 不使 STORE 入口自动获得跨店访问权。
+- 自建角色只补充 ADMIN 入口权限，不声明数据范围；只能分配给至少含一个 ADMIN 内置角色的员工。STORE 入口只解析 `STORE_STAFF`/`STORE_MANAGER`，不读取自建角色。
+- 员工可同时持有 STORE 和 ADMIN 入口角色。登录时只要求当前入口至少有一个有效内置角色；后续请求的权限解析须只计算当前入口角色，防止另一入口权限跨入。STORE 入口仍绑定 `storeId`；聚合 `data_scope=ALL` 不使 STORE 入口自动获得跨店访问权。
 - `sys_employee.data_scope` 存该员工当前生效范围；角色变更时同事务重算。运行时以角色并集重算为准，若与存储值不一致，按 `50000` 失败并告警，不放宽授权。
 
 ## 权限码规则
@@ -127,6 +128,32 @@ V1 只有员工身份进入 `sys_role`；小程序用户不建员工角色，入
 - 每个受保护查询至少一组跨范围拒绝用例：跨店 403、跨城市 403、`SELF` 访问他人 403。
 - 审计与日志不得回显越权资源的存在性；统一 `40300`。
 
+### 双人复核原语（M1）
+
+- `SameOperatorGuard.requireDifferent(applicantId, approverId)`：申请人与审批人相同 → `40908` / HTTP 409；不同 → 放行。
+- M1 只提供该最小原语，不接入具体业务；M6 的申请/审批/执行流程复用，金额门槛与角色要求按 SRS §2.4。
+- 该原语不写 `operation_log`；业务动作与审计由 M6 在各自流程中完成。
+- 若后续需要“申请≠审批≠执行”三方校验，在 M6 基于该原语扩展，不得修改原语语义。
+
+### Mapper 接入模板（M2 起强制执行）
+
+```java
+List<OrderRow> findPage(@Param("scope") ScopeContext scope, @Param("query") OrderQuery query);
+```
+
+```xml
+SELECT ... FROM orders
+WHERE deleted_at IS NULL
+<if test="scope.type.name() == 'STORE'"> AND store_id = #{scope.storeId} </if>
+<if test="scope.type.name() == 'SELF'"> AND user_id = #{scope.userId} </if>
+```
+
+- `ScopeContext` 只能由 `ScopeResolver.resolve(ActorContextHolder.get())` 生成；禁止从请求体、查询参数或客户端自报范围构造。
+- `ALL` 不加范围条件；`STORE` 必须带 `store_id`；`SELF` 必须带本人 ID。
+- 每个受保护查询至少有一组跨店/跨城市/本人负向测试；测试必须断言受限资源不被返回，而不只是权限码判断。
+- 不使用 MyBatis 拦截器自动拼接范围；范围条件必须出现在业务 SQL 中。
+- 测试用黄金样板见 `backend/rc-server/src/test/java/com/yunchi/rc/rbac/ScopeSampleQuery.java`；生产 Mapper 不得复制测试类。
+
 ## 种子计划（D9）
 
 ### 迁移文件
@@ -171,15 +198,15 @@ V1 只有员工身份进入 `sys_role`；小程序用户不建员工角色，入
 6. 密码不写日志、不回显；创建成功后建议从部署环境移除变量。
 7. 首次登录返回 `mustChangePassword=true`；在改密前，除登录、刷新、登出、改密外的接口返回 `40300`。改密成功后清 `must_change_password` 并递增 `token_version`。
 
-### 待补契约
+### 密码策略与接口
 
-- 改密接口路径与请求/响应 schema 尚未在 OpenAPI 定义。建议 `PUT /api/{store,admin}/auth/password`，请求含 `oldPassword`、`newPassword`；须在 M1-T1/T6 前补 OpenAPI 并评审。
-- 初始密码最低长度与复杂度：完整策略归 M9（D16）；M1 引导至少拒绝空值和少于 12 字符的值，是否保留由评审确认。
+- 改密接口采用 `PUT /api/store/auth/password`、`PUT /api/admin/auth/password`，请求/响应 schema 已在 `docs/contracts/openapi.yaml` 冻结，决策见 ADR-0018。
+- 新密码至少 12 个 Unicode 码点且不超过 72 个 UTF-8 字节；M1 不增加复杂度规则，完整策略归 M9（D16）。
 
 ## 评审结论（2026-12-02 按提议批准）
 
 1. 权限码命名按本清单执行，包括 `ORDER_PLACE_EXECUTE` 与 `*_MANAGE_EXECUTE`。
 2. 管理员不拥有接单/交车/还车/换车/拒单权限，按 SRS §2.3 执行。
 3. V1 一次种入全量 36 个权限码，不从 M1 自有 4 个开始增量。
-4. 改密接口采用 `PUT /api/{store,admin}/auth/password`；首登未改密时除登录/刷新/登出/改密外返回 `40300`；OpenAPI 待补。
-5. 引导密码保留至少 12 字符的最低限制；完整密码策略仍归 M9。
+4. 改密接口采用 `PUT /api/{store,admin}/auth/password`；首登未改密时除登录/刷新/登出/改密外返回 `40300`；OpenAPI 已冻结，见 ADR-0018。
+5. 引导密码保留至少 12 个 Unicode 码点的最低限制并限制为至多 72 个 UTF-8 字节；完整密码策略仍归 M9。

@@ -53,6 +53,13 @@
 - 单侧 JSON 序列化后超过 8 KB 时截断并追加 `"_truncated":true`；具体上限待评审。
 - 实现集中在一个 `SensitiveMasker`，禁止各业务自行拼接。
 
+### 集合字段
+
+- 字段名归一化后按语义识别，支持单数、复数和 `List` 后缀：`phone`/`phones`/`phoneList`、`mobile`/`mobiles`/`mobileList`、`idCardNo`/`idCardNos`、`licenseNo`/`licenseNos`、`name`/`names`、`realName`/`realNames`、`contactName`/`contactNames` 等。
+- 集合元素为对象时，递归按元素内部字段名脱敏；集合元素为字符串时，按外层字段语义脱敏。
+- `roleName`、`storeName`、`modelName` 等业务名称不按个人姓名处理。
+- 新增集合字段须遵循本命名约定；无法覆盖时先更新本契约和测试，不得依赖“审计时人工检查”。
+
 ## 三、写入时机与失败语义
 
 - **写操作**：审计与业务在同一事务；审计插入失败 → 整个事务回滚，对外 `50000`。禁止 `REQUIRES_NEW` 另开事务留下“业务成功、审计丢失”。
