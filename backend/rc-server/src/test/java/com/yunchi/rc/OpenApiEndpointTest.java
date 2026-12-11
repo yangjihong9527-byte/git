@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.charset.StandardCharsets;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,5 +38,20 @@ class OpenApiEndpointTest {
         assertEquals("云驰租车 API", document.path("info").path("title").asText());
         assertEquals("1.0.0", document.path("info").path("version").asText());
         assertTrue(document.path("paths").isObject());
+    }
+
+    @Test
+    void returnsNotFoundResultForUnknownPath() throws Exception {
+        mockMvc.perform(get("/no-such-path"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40400))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
+    }
+
+    @Test
+    void returnsNotFoundResultForUnimplementedPublicPath() throws Exception {
+        mockMvc.perform(get("/api/common/health"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40400));
     }
 }

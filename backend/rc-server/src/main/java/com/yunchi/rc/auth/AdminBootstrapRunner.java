@@ -1,5 +1,7 @@
 package com.yunchi.rc.auth;
 
+import com.yunchi.rc.audit.AuditAction;
+import com.yunchi.rc.audit.AuditWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -12,7 +14,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
-import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 @Component
 public class AdminBootstrapRunner implements ApplicationRunner {
@@ -22,13 +25,15 @@ public class AdminBootstrapRunner implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final Environment environment;
+    private final AuditWriter audit;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(12);
 
     public AdminBootstrapRunner(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
-                                Environment environment) {
+                                Environment environment, AuditWriter audit) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.environment = environment;
+        this.audit = audit;
     }
 
     @Override
@@ -64,8 +69,11 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         if (!StringUtils.hasText(password)) {
             throw new IllegalStateException("RC_BOOTSTRAP_ADMIN_PASSWORD is required");
         }
-        if (password.length() < 12) {
+        if (password.codePointCount(0, password.length()) < 12) {
             throw new IllegalStateException("RC_BOOTSTRAP_ADMIN_PASSWORD must have at least 12 characters");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalStateException("RC_BOOTSTRAP_ADMIN_PASSWORD exceeds bcrypt's 72-byte limit");
         }
 
         String realName = environment.getProperty("RC_BOOTSTRAP_ADMIN_REAL_NAME", "管理员");
@@ -80,11 +88,8 @@ public class AdminBootstrapRunner implements ApplicationRunner {
                 username.trim());
         jdbc.update("INSERT INTO sys_employee_role (employee_id, role_id) VALUES (?, ?)", employeeId,
                 adminRoleId);
-        jdbc.update("""
-                INSERT INTO operation_log (trace_id, operator_type, action_code, resource_type,
-                                           resource_id, after_json, result)
-                VALUES (?, 'SYSTEM', 'BOOTSTRAP_ADMIN', 'EMPLOYEE', ?, '{"mustChangePassword":true}', 'SUCCESS')
-                """, UUID.randomUUID().toString(), employeeId);
+        audit.write(AuditAction.BOOTSTRAP_ADMIN, employeeId, null, null,
+                Map.of("mustChangePassword", true));
         log.info("First administrator created; password change required");
     }
 }

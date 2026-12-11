@@ -54,10 +54,10 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @CsvSource({
-            "40001, 400", "40100, 401", "40300, 403",
+            "40001, 400", "40100, 401", "40300, 403", "40400, 404",
             "40900, 409", "40901, 409", "40902, 409", "40903, 409",
             "40904, 409", "40905, 409", "40906, 409", "40907, 409", "40908, 409",
-            "50000, 500", "50020, 403"
+            "42900, 429", "50000, 500", "50020, 403"
     })
     void confirmedBusinessCodeUsesConfirmedHttpStatus(int code, int expectedStatus) {
         String traceId = "trace-code-" + code;
@@ -88,7 +88,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"40400", "42900", "50010", "50030"})
+    @CsvSource({"50010", "50030"})
     void unconfirmedBusinessCodesFallBackToSystemErrorAndAreLogged(int code) {
         Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();

@@ -1,11 +1,18 @@
 package com.yunchi.rc.auth;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yunchi.rc.audit.AuditWriter;
+import com.yunchi.rc.audit.OperationLogMapper;
+import com.yunchi.rc.audit.SensitiveMasker;
+import org.mybatis.spring.SqlSessionFactoryBean;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -30,7 +37,15 @@ class AdminBootstrapTest {
             Flyway.configure().dataSource(source).locations("classpath:db/migration").load().migrate();
             var jdbc = new JdbcTemplate(source);
             var env = new MockEnvironment();
-            var runner = new AdminBootstrapRunner(jdbc, new DataSourceTransactionManager(source), env);
+            var transactionManager = new DataSourceTransactionManager(source);
+            var sessionFactory = new SqlSessionFactoryBean();
+            sessionFactory.setDataSource(source);
+            sessionFactory.setMapperLocations(new ClassPathResource("mapper/OperationLogMapper.xml"));
+            sessionFactory.afterPropertiesSet();
+            var mapper = new SqlSessionTemplate(sessionFactory.getObject()).getMapper(OperationLogMapper.class);
+            var audit = new AuditWriter(mapper, new SensitiveMasker(), new ObjectMapper(),
+                    new ClientIpResolver(env), transactionManager);
+            var runner = new AdminBootstrapRunner(jdbc, transactionManager, env, audit);
 
             runner.run(null);
             assertThat(count(jdbc, "SELECT COUNT(*) FROM sys_employee")).isZero();
@@ -71,8 +86,9 @@ class AdminBootstrapTest {
                     """, employee.get("id"))).isEqualTo(1);
             assertThat(count(jdbc, "SELECT COUNT(*) FROM operation_log WHERE action_code='BOOTSTRAP_ADMIN' AND operator_type='SYSTEM' AND result='SUCCESS' AND resource_id=?", employee.get("id")))
                     .isEqualTo(1);
-            assertThat(jdbc.queryForObject("SELECT CAST(after_json AS CHAR) FROM operation_log", String.class))
-                    .doesNotContain("very-long-secret-123");
+            String afterJson = jdbc.queryForObject("SELECT CAST(after_json AS CHAR) FROM operation_log", String.class);
+            assertThat(new ObjectMapper().readTree(afterJson).get("mustChangePassword").asBoolean()).isTrue();
+            assertThat(afterJson).doesNotContain("very-long-secret-123");
 
             env.setProperty("RC_BOOTSTRAP_ADMIN_USERNAME", "other-admin");
             env.setProperty("RC_BOOTSTRAP_ADMIN_PASSWORD", "another-long-secret");

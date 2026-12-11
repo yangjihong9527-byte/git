@@ -1,5 +1,6 @@
 package com.yunchi.rc;
 
+import com.yunchi.rc.auth.PublicPaths;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import io.swagger.v3.parser.core.models.ParseOptions;
 import io.swagger.v3.parser.core.models.SwaggerParseResult;
@@ -52,6 +53,25 @@ class OpenApiContractTest {
         assertEquals(expected, actual, () -> "SRS 与 OpenAPI 操作不一致；缺失=" + difference(expected, actual) + "；多余=" + difference(actual, expected));
     }
 
+    @Test
+    void securityFreeOperationsMatchJwtPublicPathWhitelist() {
+        ParseOptions options = new ParseOptions();
+        options.setResolve(true);
+        SwaggerParseResult parsed = new OpenAPIV3Parser()
+                .readLocation(CONTRACT.toString(), null, options);
+
+        assertNotNull(parsed.getOpenAPI(), () -> "OpenAPI parse failed: " + parsed.getMessages());
+        parsed.getOpenAPI().getPaths().forEach((path, item) ->
+                item.readOperationsMap().forEach((method, operation) -> {
+                    String concretePath = path.replaceAll("\\{[^/]+}", "1");
+                    boolean explicitlyPublic = operation.getSecurity() != null
+                            && operation.getSecurity().isEmpty();
+                    assertEquals(explicitlyPublic,
+                            PublicPaths.isPublic(method.name(), concretePath),
+                            () -> method + " " + path + " 的 security: [] 与 JWT 白名单不一致");
+                }));
+    }
+
     private Set<String> readSrsOperations(String srs) {
         Set<String> operations = new HashSet<>();
         boolean inApiTable = false;
@@ -84,7 +104,8 @@ class OpenApiContractTest {
                 "PUT /api/admin/roles/{id}", "DELETE /api/admin/roles/{id}",
                 "POST /api/user/auth/refresh", "POST /api/user/auth/logout",
                 "POST /api/store/auth/refresh", "POST /api/store/auth/logout",
-                "POST /api/admin/auth/refresh", "POST /api/admin/auth/logout"));
+                "POST /api/admin/auth/refresh", "POST /api/admin/auth/logout",
+                "PUT /api/store/auth/password", "PUT /api/admin/auth/password"));
     }
 
     private Set<String> difference(Set<String> left, Set<String> right) {

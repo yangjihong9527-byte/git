@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunchi.rc.audit.OperationLogMapper">
+    <insert id="insert" parameterType="com.yunchi.rc.audit.AuditRecord">
+        INSERT INTO operation_log (
+            trace_id, operator_type, operator_id, action_code, resource_type, resource_id,
+            before_json, after_json, reason, ip, user_agent, result, error_code
+        ) VALUES (
+            #{traceId}, #{operatorType}, #{operatorId}, #{actionCode}, #{resourceType}, #{resourceId},
+            CAST(#{beforeJson} AS JSON), CAST(#{afterJson} AS JSON), #{reason}, #{ip}, #{userAgent},
+            #{result}, #{errorCode}
+        )
+    </insert>
+</mapper>
